@@ -1034,7 +1034,7 @@ function importRows(rows,mode){if(!rows.length)return toast('لا توجد صف�
   const out=[...dset].filter(d=>d<R.pFrom||d>R.pTo);
   if(out.length){const m0=isoToSer(iso(Math.max(...out)).slice(0,7)+'-01');jumpToast(`${out.length} يوم من المستورد خارج فترة مؤشرات الأداء الحالية (${iso(R.pFrom)} → ${iso(R.pTo)})`,()=>{tab='kpi';setPeriod(m0,K.eomonth(m0));});}}
 function bindData(){const f2=$('#f2');if(f2)f2.onchange=e=>{if(e.target.files[0])readFile(e.target.files[0]);};
-  $('#clr').onclick=async()=>{if(await ask('مسح كل البيانات؟'))({}),(S.data=[],save(),render(),toast('تم مسح البيانات'));};
+  $('#clr').onclick=async()=>{if(window.HOSTED)return toast('⛔ مسح كل البيانات غير متاح في النسخة المنشورة لحماية البيانات المشتركة.','warn');if(await ask('مسح كل البيانات؟'))({}),(S.data=[],save(),render(),toast('تم مسح البيانات'));};
   $('#dopaste').onclick=()=>{const t=$('#paste').value.trim();if(!t)return;const aoa=t.split(/\r?\n/).map(l=>l.split('\t'));const p=parseAOA(aoa);
     if(!p||p.error)return toast(p?p.error:'لم يتم العثور على صف العناوين (Work center ...)','warn');pending={file:'اللصق',sheets:[{name:'الملصوق',res:p}]};render();};
   if(pending){const upd=()=>{const p=impPick();$('#impn').textContent=`المحدد: ${p.rows.length.toLocaleString('en-US')} صف — ${p.days.size} يوم — ${p.mos.length} شهر`;};
@@ -1945,7 +1945,7 @@ async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;
     CLOUD.status='ok';CLOUD.last=new Date();
   }catch(e){if(e&&e.code==='invalid_argument'){CLOUD.canWrite=false;CLOUD.status='ok';toast('🔒 لا يوجد صلاحية كتابة — الصفحة تحوّلت لعرض فقط','warn');render();}else{CLOUD.status='err';toast('⚠ تعذر الحفظ على الموقع: '+((e&&e.message)||e),'warn');}}
   CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}}
-function afterRemote(changed){if(!cloudReady()){if(CLOUD.got.rows&&CLOUD.got.cfg&&CLOUD.got.closed)return;return;}if(CLOUD.status==='loading'){CLOUD.status='ok';render();pill();return;}if(!changed)return;
+function afterRemote(changed){if(!cloudReady()){if(CLOUD.got.rows&&CLOUD.got.cfg&&CLOUD.got.closed)return;return;}try{window.__rebase&&window.__rebase();}catch(e){}if(CLOUD.status==='loading'){CLOUD.status='ok';render();pill();return;}if(!changed)return;
   const ae=document.activeElement,typing=ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#view')&&$('#view').contains(ae);
   if(typing&&tab!=='entry'){CLOUD.pending=true;toast('🔄 يوجد تحديث جديد من مستخدم آخر — سيظهر عند الخروج من الخانة');ae.addEventListener('blur',()=>{if(CLOUD.pending){CLOUD.pending=false;render();}},{once:true});return;}
   recompute();if(tab==='entry'){drawEntrySummary();drawEntryRows();}else render();pill();}
@@ -2121,7 +2121,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const rk=r=>JSON.stringify([r.wc,r.day,r.prod,r.cyc,r.qty,r.hrs,r.x||0]);
  function snap(){const m=new Map();S.data.forEach(r=>{const k=rk(r);m.set(k,(m.get(k)||0)+1);});
   return {m,rows:S.data.map(clone),map:JSON.stringify(S.map),excl:JSON.stringify(S.excl),dep:JSON.stringify(S.depts),off:JSON.stringify(S.daysOff),cl:JSON.stringify(S.closedD||{}),st:JSON.parse(JSON.stringify(S.settings))};}
- let PREV=snap(),CTX=null,IMP=null;
+ let PREV=snap(),CTX=null,IMP=null;window.__rebase=()=>{try{PREV=snap();}catch(e){}};
  function diff(a,b){const add=[],rem=[];b.m.forEach((c,k)=>{const d=c-(a.m.get(k)||0);for(let i=0;i<d;i++)add.push(k);});a.m.forEach((c,k)=>{const d=c-(b.m.get(k)||0);for(let i=0;i<d;i++)rem.push(k);});
   const days=new Set(),wcs=new Set();[...add,...rem].forEach(k=>{const p=JSON.parse(k);days.add(p[1]);wcs.add(p[0]);});
   const sk=[];new Set([...Object.keys(a.st),...Object.keys(b.st)]).forEach(k=>{if(NOISE.has(k))return;if(JSON.stringify(a.st[k])!==JSON.stringify(b.st[k]))sk.push(k);});
@@ -2176,7 +2176,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   $('#rsGo').onclick=async()=>{if(!isAdmin())return toast('الاستعادة تحتاج دخول المسؤول','warn');if(await ask(`استبدال البيانات الحالية (${S.data.length} صف) ببيانات الملف (${fr.length} صف)؟\nتقدر ترجع من «نقاط التراجع».`,'نعم، استعد'))doRestore(txt,'استعادة من '+name);};}
  function bindBk(){$('#bkNow').onclick=()=>{download();toast('✔ تم تنزيل النسخة الاحتياطية');setTimeout(render,300);};
   $('#rsFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||!o.settings||!Array.isArray(o.data))throw 0;preview(o,f.name,rd.result);}catch(x){$('#rsPrev').innerHTML='<p class="bad">⚠ الملف مش نسخة احتياطية صالحة لهذا البرنامج</p>';}};rd.readAsText(f);};
-  $$('[data-un]').forEach(b=>b.onclick=async()=>{const u=(LSg('jv_undo')||[])[+b.dataset.un];if(!u)return;if(!isAdmin())return toast('التراجع يحتاج دخول المسؤول','warn');if(await ask('الرجوع للوضع اللي كان قبل: '+u.label+' ('+fdt(u.t)+')؟','نعم، ارجع'))doRestore(u.json,'تراجع: '+u.label);});}
+  $$('[data-un]').forEach(b=>b.onclick=async()=>{const u=(LSg('jv_undo')||[])[+b.dataset.un];if(!u)return;if(window.HOSTED)return toast('⛔ نقاط التراجع المحلية معطّلة في النسخة المنشورة لأنها قد تحمل نسخة قديمة وتمسح البيانات المشتركة. استخدم النسخة الاحتياطية.','warn');if(!isAdmin())return toast('التراجع يحتاج دخول المسؤول','warn');if(await ask('الرجوع للوضع اللي كان قبل: '+u.label+' ('+fdt(u.t)+')؟','نعم، ارجع'))doRestore(u.json,'تراجع: '+u.label);});}
  function viewLock(){const cnt=new Map();S.data.forEach(r=>{const m=iso(r.day).slice(0,7);cnt.set(m,(cnt.get(m)||0)+1);});lockedList().forEach(m=>{if(!cnt.has(m))cnt.set(m,0);});const ms=[...cnt.keys()].sort().reverse(),lk=new Set(lockedList()),adm=isAdmin();
   return `<div class="card"><h3>قفل الشهور</h3><p class="muted">الشهر المقفول: أي تعديل أو استيراد أو حذف لصفوفه بيترفض. يتفك القفل من هنا فقط${adminSet()?' (محتاج دخول المسؤول)':''}. ${adm?'':'<b class="bad">أنت مش داخل كمسؤول — العرض فقط.</b>'}</p>
   <div class="row"><button id="lkPrev" ${adm?'':'disabled'}>🔒 اقفل كل الشهور السابقة للشهر الحالي</button></div>
@@ -2560,7 +2560,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8c-20261129151500';window.__BUILD=BUILD;
+ const BUILD='v8e-20261129153500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
