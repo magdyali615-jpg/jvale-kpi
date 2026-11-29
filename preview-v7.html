@@ -406,7 +406,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
       const email=String(u.email||'').toLowerCase();
       window.__fbUser={uid:u.uid,email:email,name:u.displayName||email};
       let role=null,perms={};
-      if(u.uid===window.FB_OWNER_UID){role='owner';perms={kpi:true,planView:true,planEdit:true,rec:true,audit:true,own:true};const m=/[#&]as=([A-Za-z,]*)/.exec(location.hash||'');if(m){window.__emu=true;perms={};m[1].split(',').forEach(k=>{if(k)perms[k]=true;});}}
+      if(u.uid===window.FB_OWNER_UID){role='owner';perms={own:true};['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','plan','planEdit','map','set','tg','data','bk','lock','audit'].forEach(k=>perms[k]=true);const m=/[#&]as=([A-Za-z,]*)/.exec(location.hash||'');if(m){window.__emu=true;perms={};m[1].split(',').forEach(k=>{if(k)perms[k]=true;});}}
       else{
         const ref=firebase.firestore().doc('access/'+email);
         let snap=null;
@@ -422,13 +422,13 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
         }
         const d=snap.data()||{};
         const watch=()=>{const un=ref.onSnapshot(s2=>{const x=s2.data()||{};if(x.status!==d.status||JSON.stringify(x.perms||{})!==JSON.stringify(d.perms||{})){un();location.reload();}},()=>{});};
-        if(d.status==='approved'){const pp=d.perms||{};if(!['kpi','planView','planEdit','rec','audit'].some(k=>pp[k]===true)){overlay('تم قبول الحساب '+email+' لكن لم تُمنح له أي صلاحية بعد. سيظهر المحتوى فور تحديد الأقسام المسموح بها.',false,{title:'Jvale — بانتظار تحديد الصلاحيات',out:true});watch();return;}role='user';perms=pp;watch();}
+        if(d.status==='approved'){const pp=d.perms||{};if(!['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','plan','planEdit','map','set','tg','data','bk','lock','audit'].some(k=>pp[k]===true)){overlay('تم قبول الحساب '+email+' لكن لم تُمنح له أي صلاحية بعد. سيظهر المحتوى فور تحديد الأقسام المسموح بها.',false,{title:'Jvale — بانتظار تحديد الصلاحيات',out:true});watch();return;}role='user';perms=pp;watch();}
         else if(d.status==='rejected'){
           overlay('تم رفض طلب الوصول للحساب '+email+'. للاستفسار تواصل مع مسؤول النظام.',false,{title:'Jvale — الوصول غير مُتاح',out:true});watch();return;}
         else{
           overlay('تم إرسال طلب الوصول للحساب '+email+'. سيظهر المحتوى فور موافقة مسؤول النظام على طلبك، ولا حاجة لإعادة الدخول.',false,{title:'Jvale — بانتظار الموافقة',out:true});watch();return;}
       }
-      window.__fbRole=role;window.__perms=perms;window.__perm=k=>perms[k]===true;
+      window.__fbRole=role;window.__perms=perms;window.__perm=k=>perms[k]===true;window.__any=(...a)=>a.some(k=>perms[k]===true);
       try{localStorage.setItem('jvale_user_name',u.displayName||email);}catch(e){}
       hide();
       if(resolveAuth){resolveAuth();resolveAuth=null;}
@@ -438,7 +438,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
   window.claude={
     use: async function(what){
       if(what==='db'){start();await ready;return firebase.firestore();}
-      if(what==='user')return {can:async()=>!!(window.__perm&&(window.__perm('rec')||window.__perm('planEdit')||window.__perm('own')))};
+      if(what==='user')return {can:async()=>!!(window.__perm&&window.__any('entry','data','bk','close','planEdit','map','set','tg','lock','audit'))};
       return null;
     }
   };
@@ -1929,12 +1929,13 @@ function cloudSchedule(){if(!HOSTED)return;CLOUD.status=CLOUD.status==='loading'
 async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;if(CLOUD.busy){CLOUD.again=true;return;}CLOUD.busy=true;CLOUD.status='saving';pill();
   try{const by=rowsByDay();
     const pm=window.__perm||(()=>false);
-    if(pm('rec')){for(const [day,rows] of by){const j=JSON.stringify(rows);if(CLOUD.rows.get(day)!==j){await CLOUD.db.doc('rows/d'+day).set({day,n:rows.length,j});CLOUD.rows.set(day,j);}}
+    const A=window.__any;
+    if(A('entry','data','bk')){for(const [day,rows] of by){const j=JSON.stringify(rows);if(CLOUD.rows.get(day)!==j){await CLOUD.db.doc('rows/d'+day).set({day,n:rows.length,j});CLOUD.rows.set(day,j);}}
     for(const day of [...CLOUD.rows.keys()])if(!by.has(day)){await CLOUD.db.doc('rows/d'+day).delete();CLOUD.rows.delete(day);}}
-    if(pm('own')){const cj=sharedCfg();if(cj!==CLOUD.cfg){await CLOUD.db.doc('cfg/main').set({j:cj});CLOUD.cfg=cj;}
-    const kj=JSON.stringify(S.closedD||{});if(kj!==CLOUD.closed){await CLOUD.db.doc('cfg/closed').set({j:kj});CLOUD.closed=kj;}}
-    if(pm('planEdit')){const pj=sharedPlan();if(pj!==CLOUD.plan){await CLOUD.db.doc('cfg/plan').set({j:pj});CLOUD.plan=pj;}}
-    if(pm('audit')){const aj=sharedAudit();if(aj!==CLOUD.audit){await CLOUD.db.doc('cfg/audit').set({j:aj});CLOUD.audit=aj;}}
+    if(A('map','set','tg','data','bk','lock')){const cj=sharedCfg();if(cj!==CLOUD.cfg){await CLOUD.db.doc('cfg/main').set({j:cj});CLOUD.cfg=cj;}}
+    if(A('close','bk')){const kj=JSON.stringify(S.closedD||{});if(kj!==CLOUD.closed){await CLOUD.db.doc('cfg/closed').set({j:kj});CLOUD.closed=kj;}}
+    if(A('planEdit','bk')){const pj=sharedPlan();if(pj!==CLOUD.plan){await CLOUD.db.doc('cfg/plan').set({j:pj});CLOUD.plan=pj;}}
+    if(A('audit','bk')){const aj=sharedAudit();if(aj!==CLOUD.audit){await CLOUD.db.doc('cfg/audit').set({j:aj});CLOUD.audit=aj;}}
     CLOUD.status='ok';CLOUD.last=new Date();
   }catch(e){if(e&&e.code==='invalid_argument'){CLOUD.canWrite=false;CLOUD.status='ok';toast('🔒 لا يوجد صلاحية كتابة — الصفحة تحوّلت لعرض فقط','warn');render();}else{CLOUD.status='err';toast('⚠ تعذر الحفظ على الموقع: '+((e&&e.message)||e),'warn');}}
   CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}}
@@ -1955,8 +1956,8 @@ async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status=
   try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false)CLOUD.canWrite=false;}}catch(e){}
   const pm=window.__perm||(()=>false);
   const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';pill();}};
-  if(pm('kpi')||pm('rec'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
-  if(pm('planView')||pm('planEdit'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(pm('audit'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;pill();}
+  if(window.__any('home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
+  if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;pill();}
 
 const TABS=[['entry','تسجيل البيانات',viewEntry,bindEntry],['kpi','مؤشرات الأداء',viewKpi,bindKpi],['log','السجل اليومي',viewLog,bindLog],['tot','إجماليات مراكز العمل',viewTot,bindTot],['close','التصنيع على النظام',viewClose,bindClose],['dt','ساعات التوقف',viewDT,bindDT],['stops','التوقفات المفترضة',viewStops,bindStops],['map','مراكز العمل',viewMap,bindMap],['set','الاستبعاد والإعدادات',viewSettings,bindSettings],['data','البيانات',viewData,bindData],['guide','دليل الاستخدام',viewGuide,()=>{}]];
 
@@ -2565,20 +2566,22 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 
 /* ===== Firebase build v7: per-section permissions + access management ===== */
 (function(){
- const KPIT=['home','kpi','log','tot','dt','qc','rpt'];
  window.__tabOK=k=>{const P=window.__perm||(()=>false);
   if(k==='users')return window.__fbRole==='owner'&&!window.__emu;
   if(k==='roles')return false;
   if(k==='guide')return true;
-  if(k==='plan')return P('planView')||P('planEdit');
-  if(k==='entry'||k==='close')return P('rec');
-  if(k==='audit')return P('audit');
-  if(KPIT.includes(k))return P('kpi');
+  if(k==='plan')return P('plan')||P('planEdit');
+  if(['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock','audit'].includes(k))return P(k);
   return P('own');};
  try{GN.users='النظام';}catch(e){}
  let LIST=[],started=false;
- const PK=[['kpi','لوحة المؤشرات والتقارير'],['planView','عرض الخطة الأسبوعية'],['planEdit','تعديل الخطة ورفعها'],['rec','تسجيل البيانات'],['audit','عرض سجل التدقيق']];
- const PRE=[['view','مشاهدة فقط',{kpi:true}],['plan','مشاهدة + الخطة',{kpi:true,planView:true}],['rec','مسجل بيانات',{kpi:true,planView:true,rec:true}]];
+ const PK=[['مؤشرات ولوحات',[['home','الرئيسية'],['kpi','مؤشرات الأداء'],['tot','إجماليات مراكز العمل'],['dt','ساعات التوقف'],['stops','التوقفات المفترضة'],['qc','فحص جودة البيانات'],['rpt','تقرير الفترة'],['log','السجل اليومي']]],
+  ['الإنتاج والخطة',[['entry','تسجيل البيانات'],['close','التصنيع على النظام'],['plan','الخطة الأسبوعية (عرض)'],['planEdit','تعديل الخطة ورفعها']]],
+  ['البيانات الأساسية والنظام',[['map','مراكز العمل'],['set','الاستبعاد والإعدادات'],['tg','الأهداف'],['data','البيانات'],['bk','النسخ الاحتياطي والاستعادة'],['lock','قفل الشهور'],['audit','سجل التغييرات']]]];
+ const ALLK=[].concat(...PK.map(g=>g[1].map(k=>k[0])));
+ const V1=['home','kpi','tot','dt','stops','qc','rpt','log'];
+ const mk=a=>{const o={};a.forEach(k=>o[k]=true);return o;};
+ const PRE=[['view','مشاهدة فقط',mk(V1)],['plan','مشاهدة + الخطة',mk(V1.concat(['plan']))],['rec','مسجل بيانات',mk(V1.concat(['plan','entry','close']))],['all','كل الأقسام',mk(ALLK)]];
  const ST={pending:'بانتظار الموافقة',approved:'مقبول',rejected:'مرفوض'};
  const fdate=t=>{try{return new Date(t).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'});}catch(e){return '';}};
  const pend=()=>LIST.filter(x=>x.status==='pending').length;
@@ -2593,9 +2596,9 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
    if(!first)LIST.forEach(x=>{if(x.status==='pending'&&!old.has(x.email))toast('طلب وصول جديد من '+(x.name||x.email));});
    first=false;refreshLabel();if(tab==='users'&&!document.querySelector('#usr input:focus'))draw();
   },e=>{console.error('access',e);});}
- const permsOf=x=>Object.assign({},(x.perms&&typeof x.perms==='object')?x.perms:(x.status==='pending'?{kpi:true}:{}));
+ const permsOf=x=>Object.assign({},(x.perms&&typeof x.perms==='object')?x.perms:(x.status==='pending'?mk(V1):{}));
  function pbox(x){const p=permsOf(x),e=esc(x.email);
-  return `<div class="pm" data-e="${e}"><div style="margin-bottom:6px">${PRE.map(r=>`<button type="button" data-p="${r[0]}" data-e="${e}">${r[1]}</button>`).join(' ')}</div>${PK.map(k=>`<label style="display:block;white-space:nowrap"><input type="checkbox" data-k="${k[0]}" data-e="${e}"${p[k[0]]?' checked':''}> ${k[1]}</label>`).join('')}</div>`;}
+  return `<div class="pm" data-e="${e}"><div style="margin-bottom:6px">${PRE.map(r=>`<button type="button" data-p="${r[0]}" data-e="${e}">${r[1]}</button>`).join(' ')}</div>${PK.map(g=>`<div style="margin:6px 0 2px;font-weight:700;opacity:.8">${g[0]}</div>`+g[1].map(k=>`<label style="display:block;white-space:nowrap"><input type="checkbox" data-k="${k[0]}" data-e="${e}"${p[k[0]]?' checked':''}> ${k[1]}</label>`).join('')).join('')}</div>`;}
  function row(x){
   let act='';
   if(x.status==='pending')act=`<button class="pri" data-a="ok" data-e="${esc(x.email)}">قبول</button> <button class="danger" data-a="no" data-e="${esc(x.email)}">رفض</button>`;
@@ -2611,7 +2614,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
    <p class="muted" style="margin-top:12px">كل من يسجّل الدخول بحساب Google يظهر طلبه هنا ولا يرى أي بيانات حتى توافق عليه وتحدد الأقسام المسموح بها. تُطبَّق الصلاحيات على مستوى الخادم، وليس بإخفاء التبويبات فقط. الإعدادات وقفل الشهور والنسخ الاحتياطية وإدارة المستخدمين للمسؤول وحده. حسابك كمسؤول دائم ولا يمكن إلغاؤه.</p>`;}
  function viewUsers(){startListen();return `<div class="card"><h3>المستخدمون وطلبات الانضمام</h3><div id="usr">جارٍ التحميل...</div></div>`;}
  const readP=(box,email)=>{const o={};box.querySelectorAll('input[data-k][data-e="'+email+'"]').forEach(c=>{if(c.checked)o[c.dataset.k]=true;});return o;};
- const fix=o=>{if(o.planEdit)o.planView=true;return o;};
+ const fix=o=>{if(o.planEdit)o.plan=true;return o;};
  function bindUsers(){startListen();draw();const box=document.getElementById('usr');if(!box||box.__b)return;box.__b=1;
   box.addEventListener('click',async ev=>{
    const pb=ev.target.closest('button[data-p]');
@@ -2624,8 +2627,8 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
     else if(a==='rev'){if(!await ask('إلغاء صلاحية الحساب '+email+'؟ سيفقد الوصول فورًا.','نعم، إلغاء'))return;await setDoc(email,{status:'rejected'});toast('تم إلغاء الصلاحية');}
    }catch(e){toast('تعذّر تنفيذ الإجراء: '+((e&&e.message)||e),'warn');}});
   box.addEventListener('change',async ev=>{const c=ev.target.closest('input[data-k]');if(!c)return;const email=c.dataset.e;
-   if(c.dataset.k==='planEdit'&&c.checked){const v=box.querySelector('input[data-k="planView"][data-e="'+email+'"]');if(v)v.checked=true;}
-   if(c.dataset.k==='planView'&&!c.checked){const v=box.querySelector('input[data-k="planEdit"][data-e="'+email+'"]');if(v)v.checked=false;}
+   if(c.dataset.k==='planEdit'&&c.checked){const v=box.querySelector('input[data-k="plan"][data-e="'+email+'"]');if(v)v.checked=true;}
+   if(c.dataset.k==='plan'&&!c.checked){const v=box.querySelector('input[data-k="planEdit"][data-e="'+email+'"]');if(v)v.checked=false;}
    const x=LIST.find(y=>y.email===email);if(!x||x.status!=='approved')return;
    const p=fix(readP(box,email));if(!Object.keys(p).length){toast('لا بد من صلاحية واحدة على الأقل. لإيقاف الوصول استخدم «إلغاء الصلاحية».','warn');c.checked=true;return;}
    try{await setDoc(email,{perms:p});toast('✔ تم حفظ الصلاحيات');}catch(e){toast('تعذّر التعديل: '+((e&&e.message)||e),'warn');}});}
