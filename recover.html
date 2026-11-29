@@ -1,0 +1,56 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jvale — استرجاع البيانات المحفوظة في هذا المتصفح</title>
+<style>body{font:15px/1.8 system-ui,Tahoma,sans-serif;background:#0f1620;color:#e6ecf2;margin:0;padding:18px}.c{max-width:900px;margin:0 auto;background:#141c26;border:1px solid #243040;border-radius:14px;padding:18px 22px}
+h1{font-size:20px;margin:0 0 8px}button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px;cursor:pointer;margin:4px 0}button.s{background:transparent;border:1px solid #3a4a60;color:inherit}button:disabled{opacity:.45}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #243040;padding:5px 8px;text-align:right}.m{opacity:.75}.ok{color:#6ee7a0}.er{color:#f88}</style></head><body><div class="c">
+<h1>استرجاع البيانات المحفوظة في هذا المتصفح</h1>
+<p class="m">تقرأ هذه الصفحة النسخة المحلية المحفوظة في هذا المتصفح فقط، وتعرض ما لا يوجد منها في الموقع. لا يُعدَّل شيء في الموقع إلا بعد تسجيل الدخول واختيار المجموعات والضغط على «إضافة المحدد». الإضافة تدمج الصفوف الناقصة فقط، ولا تحذف ولا تستبدل أي صف موجود.</p>
+<div id="loc">جارٍ قراءة بيانات المتصفح...</div>
+<div id="act"></div><div id="out"></div><div id="msg"></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script>
+const CFG={"apiKey":"AIzaSyDHeUOZqN8psuw3831hBEpdRzWE1q-WbEM","authDomain":"jvale-kpi.firebaseapp.com","projectId":"jvale-kpi","storageBucket":"jvale-kpi.firebasestorage.app","messagingSenderId":"29214378265","appId":"1:29214378265:web:face30fabb3967a5ff9d88"};firebase.initializeApp(CFG);
+const $=s=>document.querySelector(s),KEYS=['kpi_oee_app_v1'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=n=>{const d=new Date(Date.UTC(1899,11,30)+n*864e5);return d.toISOString().slice(0,10);};
+let L=null,dep={},groups=[];
+const sig=r=>JSON.stringify([r[0],r[2],r[3],r[4],r[5],r[6]||0]); // wc,prod,cyc,qty,hrs,x (day excluded)
+function readLocal(){let t=null;for(const k of KEYS){t=localStorage.getItem(k);if(t)break;}
+  if(!t){$('#loc').innerHTML='<span class="er">لا توجد بيانات محفوظة في هذا المتصفح بهذا العنوان. افتح الصفحة من نفس المتصفح والجهاز الذي سجّلت عليه البيانات.</span>';return;}
+  try{L=JSON.parse(t);}catch(e){$('#loc').innerHTML='<span class="er">تعذّرت قراءة النسخة المحلية.</span>';return;}
+  (L.map||[]).forEach(m=>dep[m.name]=m.dept);
+  const days={};L.data.forEach(r=>{(days[r[1]]=days[r[1]]||[]).push(r);});
+  const ks=Object.keys(days).map(Number).sort((a,b)=>a-b);
+  $('#loc').innerHTML='<b class="ok">تم العثور على نسخة محلية:</b> '+L.data.length+' صفًا في '+ks.length+' يومًا، آخر يوم: '+iso(ks[ks.length-1])+'.';
+  $('#act').innerHTML='<button class="s" id="dl">تنزيل نسخة احتياطية من بيانات هذا المتصفح (JSON)</button><br><button id="go">تسجيل الدخول ومقارنة النسخة المحلية بالموقع</button>';
+  $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='jvale-browser-copy-'+new Date().toISOString().slice(0,10)+'.json';a.click();};
+  $('#go').onclick=compare;}
+async function compare(){const m=$('#msg');m.textContent='';
+  try{if(!firebase.auth().currentUser){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await firebase.auth().signInWithPopup(p);}}
+  catch(e){m.innerHTML='<span class="er">تعذّر تسجيل الدخول: '+esc(e.message||e)+'</span>';return;}
+  m.textContent='جارٍ المقارنة...';
+  try{const db=firebase.firestore();const snap=await db.collection('rows').get();const remote={};snap.forEach(d=>{remote[+d.id.slice(1)]=JSON.parse(d.data().j);});
+    const days={};L.data.forEach(r=>{(days[r[1]]=days[r[1]]||[]).push(r);});
+    groups=[];
+    for(const d of Object.keys(days).map(Number).sort((a,b)=>a-b)){
+      const rem=remote[d]||[];const cnt=new Map();rem.forEach(a=>{const k=sig([a[0],d,a[1],a[2],a[3],a[4],a[5]]);cnt.set(k,(cnt.get(k)||0)+1);});
+      const missing=[];days[d].forEach(r=>{const k=sig(r);const c=cnt.get(k)||0;if(c>0)cnt.set(k,c-1);else missing.push(r);});
+      const by={};missing.forEach(r=>{const g=dep[r[0]]||'غير مربوط بقسم';(by[g]=by[g]||[]).push(r);});
+      for(const g of Object.keys(by))groups.push({day:d,dept:g,rows:by[g],remoteN:rem.length});}
+    if(!groups.length){m.innerHTML='<span class="ok">لا توجد صفوف محلية ناقصة عن الموقع. كل ما في هذا المتصفح موجود في الموقع.</span>';$('#out').innerHTML='';return;}
+    $('#out').innerHTML='<h3>صفوف موجودة في هذا المتصفح وغير موجودة في الموقع</h3><table><tr><th></th><th>اليوم</th><th>القسم</th><th>عدد الصفوف</th><th>الكمية</th></tr>'+groups.map((g,i)=>'<tr><td><input type="checkbox" data-i="'+i+'"'+(g.day>=46340?' checked':'')+'></td><td>'+iso(g.day)+'</td><td>'+esc(g.dept)+'</td><td>'+g.rows.length+'</td><td>'+Math.round(g.rows.reduce((a,r)=>a+(+r[4]||0),0)*10)/10+'</td></tr>').join('')+'</table><button id="add">إضافة المحدد إلى الموقع</button>';
+    m.textContent='';$('#add').onclick=add;}
+  catch(e){m.innerHTML='<span class="er">تعذّرت المقارنة: '+esc(e.message||e)+' (هذه الصفحة تعمل لحساب مسؤول النظام فقط).</span>';}}
+async function add(){const sel=[...document.querySelectorAll('input[data-i]:checked')].map(c=>groups[+c.dataset.i]);if(!sel.length){$('#msg').textContent='اختر مجموعة واحدة على الأقل.';return;}
+  const m=$('#msg');m.textContent='جارٍ الإضافة...';$('#add').disabled=true;
+  try{const db=firebase.firestore();const byDay={};sel.forEach(g=>{(byDay[g.day]=byDay[g.day]||[]).push(...g.rows);});
+    for(const d of Object.keys(byDay)){const ref=db.doc('rows/d'+d);const cur=await ref.get();const rem=cur.exists?JSON.parse(cur.data().j):[];
+      const add=byDay[d].map(r=>[r[0],r[2],r[3],r[4],r[5],r[6]||0]);const all=rem.concat(add);
+      await ref.set({day:+d,n:all.length,j:JSON.stringify(all)});
+      const chk=await ref.get();if(JSON.parse(chk.data().j).length!==all.length)throw new Error('فشل التحقق لليوم '+iso(+d));}
+    m.innerHTML='<span class="ok">تمت الإضافة والتحقق منها: '+sel.reduce((a,g)=>a+g.rows.length,0)+' صفًا. افتح الموقع وحدّث الصفحة.</span>';}
+  catch(e){m.innerHTML='<span class="er">تعذّرت الإضافة: '+esc(e.message||e)+'</span>';$('#add').disabled=false;}}
+readLocal();
+</script></body></html>
