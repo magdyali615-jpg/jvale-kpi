@@ -28,7 +28,7 @@ function readLocal(){let t=null;for(const k of KEYS){t=localStorage.getItem(k);i
   $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download='jvale-browser-copy-'+new Date().toISOString().slice(0,10)+'.json';a.click();};
   $('#go').onclick=compare;}
 async function compare(){const m=$('#msg');m.textContent='';
-  try{if(!firebase.auth().currentUser){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await firebase.auth().signInWithPopup(p);}}
+  try{const cu=await new Promise(r=>{const u=firebase.auth().onAuthStateChanged(x=>{u();r(x);});});if(!cu){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await firebase.auth().signInWithPopup(p);}}
   catch(e){m.innerHTML='<span class="er">تعذّر تسجيل الدخول: '+esc(e.message||e)+'</span>';return;}
   m.textContent='جارٍ المقارنة...';
   try{const db=firebase.firestore();const snap=await db.collection('rows').get();const remote={};snap.forEach(d=>{remote[+d.id.slice(1)]=JSON.parse(d.data().j);});
