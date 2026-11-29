@@ -1945,7 +1945,7 @@ async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;
     CLOUD.status='ok';CLOUD.last=new Date();
   }catch(e){if(e&&e.code==='invalid_argument'){CLOUD.canWrite=false;CLOUD.status='ok';toast('🔒 لا يوجد صلاحية كتابة — الصفحة تحوّلت لعرض فقط','warn');render();}else{CLOUD.status='err';toast('⚠ تعذر الحفظ على الموقع: '+((e&&e.message)||e),'warn');}}
   CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}}
-function afterRemote(changed){if(!cloudReady()){if(CLOUD.got.rows&&CLOUD.got.cfg&&CLOUD.got.closed)return;return;}if(CLOUD.status==='loading'){CLOUD.status='ok';render();pill();return;}if(!changed)return;
+function afterRemote(changed){if(!cloudReady()){if(CLOUD.got.rows&&CLOUD.got.cfg&&CLOUD.got.closed)return;return;}try{window.__rebase&&window.__rebase();}catch(e){}if(CLOUD.status==='loading'){CLOUD.status='ok';render();pill();return;}if(!changed)return;
   const ae=document.activeElement,typing=ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#view')&&$('#view').contains(ae);
   if(typing&&tab!=='entry'){CLOUD.pending=true;toast('🔄 يوجد تحديث جديد من مستخدم آخر — سيظهر عند الخروج من الخانة');ae.addEventListener('blur',()=>{if(CLOUD.pending){CLOUD.pending=false;render();}},{once:true});return;}
   recompute();if(tab==='entry'){drawEntrySummary();drawEntryRows();}else render();pill();}
@@ -2121,7 +2121,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const rk=r=>JSON.stringify([r.wc,r.day,r.prod,r.cyc,r.qty,r.hrs,r.x||0]);
  function snap(){const m=new Map();S.data.forEach(r=>{const k=rk(r);m.set(k,(m.get(k)||0)+1);});
   return {m,rows:S.data.map(clone),map:JSON.stringify(S.map),excl:JSON.stringify(S.excl),dep:JSON.stringify(S.depts),off:JSON.stringify(S.daysOff),cl:JSON.stringify(S.closedD||{}),st:JSON.parse(JSON.stringify(S.settings))};}
- let PREV=snap(),CTX=null,IMP=null;
+ let PREV=snap(),CTX=null,IMP=null;window.__rebase=()=>{try{PREV=snap();}catch(e){}};
  function diff(a,b){const add=[],rem=[];b.m.forEach((c,k)=>{const d=c-(a.m.get(k)||0);for(let i=0;i<d;i++)add.push(k);});a.m.forEach((c,k)=>{const d=c-(b.m.get(k)||0);for(let i=0;i<d;i++)rem.push(k);});
   const days=new Set(),wcs=new Set();[...add,...rem].forEach(k=>{const p=JSON.parse(k);days.add(p[1]);wcs.add(p[0]);});
   const sk=[];new Set([...Object.keys(a.st),...Object.keys(b.st)]).forEach(k=>{if(NOISE.has(k))return;if(JSON.stringify(a.st[k])!==JSON.stringify(b.st[k]))sk.push(k);});
@@ -2560,7 +2560,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8d-20261129152500';window.__BUILD=BUILD;
+ const BUILD='v8e-20261129153500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
