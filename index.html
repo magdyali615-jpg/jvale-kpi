@@ -1034,7 +1034,7 @@ function importRows(rows,mode){if(!rows.length)return toast('لا توجد صف�
   const out=[...dset].filter(d=>d<R.pFrom||d>R.pTo);
   if(out.length){const m0=isoToSer(iso(Math.max(...out)).slice(0,7)+'-01');jumpToast(`${out.length} يوم من المستورد خارج فترة مؤشرات الأداء الحالية (${iso(R.pFrom)} → ${iso(R.pTo)})`,()=>{tab='kpi';setPeriod(m0,K.eomonth(m0));});}}
 function bindData(){const f2=$('#f2');if(f2)f2.onchange=e=>{if(e.target.files[0])readFile(e.target.files[0]);};
-  $('#clr').onclick=async()=>{if(await ask('مسح كل البيانات؟'))({}),(S.data=[],save(),render(),toast('تم مسح البيانات'));};
+  $('#clr').onclick=async()=>{if(window.HOSTED)return toast('⛔ مسح كل البيانات غير متاح في النسخة المنشورة لحماية البيانات المشتركة.','warn');if(await ask('مسح كل البيانات؟'))({}),(S.data=[],save(),render(),toast('تم مسح البيانات'));};
   $('#dopaste').onclick=()=>{const t=$('#paste').value.trim();if(!t)return;const aoa=t.split(/\r?\n/).map(l=>l.split('\t'));const p=parseAOA(aoa);
     if(!p||p.error)return toast(p?p.error:'لم يتم العثور على صف العناوين (Work center ...)','warn');pending={file:'اللصق',sheets:[{name:'الملصوق',res:p}]};render();};
   if(pending){const upd=()=>{const p=impPick();$('#impn').textContent=`المحدد: ${p.rows.length.toLocaleString('en-US')} صف — ${p.days.size} يوم — ${p.mos.length} شهر`;};
@@ -1930,7 +1930,7 @@ async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;
   try{const by=rowsByDay();
     /* safety guard: never let a page with a much smaller local copy overwrite or delete the shared data */
     {let remoteN=0;for(const j of CLOUD.rows.values()){try{remoteN+=JSON.parse(j).length;}catch(e){}}const localN=S.data.length;let bad='';
-     if(remoteN>=50&&localN<remoteN*0.6)bad='rows';
+     if(remoteN>=50&&localN<remoteN*0.6)bad='rows';if(CLOUD.rows.size===0||!CLOUD.cfg||!CLOUD.closed)bad=bad||'noremote';
      try{const oc=CLOUD.cfg?JSON.parse(CLOUD.cfg):null,nc=JSON.parse(sharedCfg());if(oc&&((oc.map||[]).length>=5&&(nc.map||[]).length<(oc.map||[]).length*0.6||(oc.excl||[]).length>=5&&(nc.excl||[]).length<(oc.excl||[]).length*0.6))bad=bad||'cfg';}catch(e){}
      try{const op=CLOUD.plan?JSON.parse(CLOUD.plan):null,np=S.plan;if(op&&op.lines&&op.lines.length>=50&&(!np||!np.lines||np.lines.length<op.lines.length*0.6))bad=bad||'plan';}catch(e){}
      if(bad){CLOUD.canWrite=false;CLOUD.status='err';CLOUD.busy=false;console.warn('cloud guard blocked write',bad,remoteN,localN);toast('⛔ تم إيقاف الحفظ لحماية البيانات: النسخة في هذه الصفحة أصغر بكثير من المحفوظة على الموقع. حدّث الصفحة.','warn');pill();return;}}
@@ -1949,15 +1949,15 @@ function afterRemote(changed){if(!cloudReady()){if(CLOUD.got.rows&&CLOUD.got.cfg
   const ae=document.activeElement,typing=ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)&&$('#view')&&$('#view').contains(ae);
   if(typing&&tab!=='entry'){CLOUD.pending=true;toast('🔄 يوجد تحديث جديد من مستخدم آخر — سيظهر عند الخروج من الخانة');ae.addEventListener('blur',()=>{if(CLOUD.pending){CLOUD.pending=false;render();}},{once:true});return;}
   recompute();if(tab==='entry'){drawEntrySummary();drawEntryRows();}else render();pill();}
-function onRows(snap){let changed=false;for(const ch of snap.docChanges()){const day=+ch.doc.id.slice(1);if(!isFinite(day))continue;const mine=JSON.stringify(rowsByDay().get(day)||[]),known=CLOUD.rows.get(day);
+function onRows(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;for(const ch of snap.docChanges()){const day=+ch.doc.id.slice(1);if(!isFinite(day))continue;const mine=JSON.stringify(rowsByDay().get(day)||[]),known=CLOUD.rows.get(day);
     if(ch.type==='removed'){if(known!==undefined){CLOUD.rows.delete(day);if(mine===known){S.data=S.data.filter(r=>r.day!==day);changed=true;}}continue;}
     const j0=(ch.doc.data()||{}).j;if(typeof j0!=='string')continue;const arr=JSON.parse(j0),j=JSON.stringify(arr);if(known===j)continue;const dirty=known!==undefined&&mine!==known;CLOUD.rows.set(day,j);if(dirty||mine===j)continue;
     S.data=S.data.filter(r=>r.day!==day).concat(arr.map(a=>({wc:a[0],day,prod:a[1],cyc:a[2],qty:a[3],hrs:a[4],x:a[5]||null})));changed=true;}
   CLOUD.got.rows=true;afterRemote(changed);}
-function onCfg(snap){let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.cfg){const dirty=CLOUD.cfg!==''&&sharedCfg()!==CLOUD.cfg;CLOUD.cfg=j;if(!dirty&&sharedCfg()!==j){const o=JSON.parse(j);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];changed=true;}CLOUD.cfg=sharedCfg();}CLOUD.got.cfg=true;afterRemote(changed);}
-function onPlan(snap){let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.plan){const dirty=CLOUD.plan!==''&&sharedPlan()!==CLOUD.plan;CLOUD.plan=j;if(!dirty&&sharedPlan()!==j){const p=JSON.parse(j);if(p)S.plan=p;changed=true;}CLOUD.plan=sharedPlan();}CLOUD.got.plan=true;afterRemote(changed);}
-function onAudit(snap){let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.audit){const dirty=CLOUD.audit!==''&&sharedAudit()!==CLOUD.audit;CLOUD.audit=j;if(!dirty&&sharedAudit()!==j){const a=JSON.parse(j);if(a)S.audit=a;changed=true;}CLOUD.audit=sharedAudit();}CLOUD.got.audit=true;afterRemote(changed);}
-function onClosed(snap){let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.closed){const dirty=CLOUD.closed!==''&&JSON.stringify(S.closedD||{})!==CLOUD.closed;CLOUD.closed=j;if(!dirty&&JSON.stringify(S.closedD||{})!==j){S.closedD=JSON.parse(j);changed=true;}CLOUD.closed=JSON.stringify(S.closedD||{});}CLOUD.got.closed=true;afterRemote(changed);}
+function onCfg(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.cfg){const dirty=CLOUD.cfg!==''&&sharedCfg()!==CLOUD.cfg;CLOUD.cfg=j;if(!dirty&&sharedCfg()!==j){const o=JSON.parse(j);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];changed=true;}CLOUD.cfg=sharedCfg();}CLOUD.got.cfg=true;afterRemote(changed);}
+function onPlan(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.plan){const dirty=CLOUD.plan!==''&&sharedPlan()!==CLOUD.plan;CLOUD.plan=j;if(!dirty&&sharedPlan()!==j){const p=JSON.parse(j);if(p)S.plan=p;changed=true;}CLOUD.plan=sharedPlan();}CLOUD.got.plan=true;afterRemote(changed);}
+function onAudit(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.audit){const dirty=CLOUD.audit!==''&&sharedAudit()!==CLOUD.audit;CLOUD.audit=j;if(!dirty&&sharedAudit()!==j){const a=JSON.parse(j);if(a)S.audit=a;changed=true;}CLOUD.audit=sharedAudit();}CLOUD.got.audit=true;afterRemote(changed);}
+function onClosed(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.closed){const dirty=CLOUD.closed!==''&&JSON.stringify(S.closedD||{})!==CLOUD.closed;CLOUD.closed=j;if(!dirty&&JSON.stringify(S.closedD||{})!==j){S.closedD=JSON.parse(j);changed=true;}CLOUD.closed=JSON.stringify(S.closedD||{});}CLOUD.got.closed=true;afterRemote(changed);}
 async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status='nodb';pill();render();return;}CLOUD.db=db;
   try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false)CLOUD.canWrite=false;}}catch(e){}
   const pm=window.__perm||(()=>false);
@@ -2176,7 +2176,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   $('#rsGo').onclick=async()=>{if(!isAdmin())return toast('الاستعادة تحتاج دخول المسؤول','warn');if(await ask(`استبدال البيانات الحالية (${S.data.length} صف) ببيانات الملف (${fr.length} صف)؟\nتقدر ترجع من «نقاط التراجع».`,'نعم، استعد'))doRestore(txt,'استعادة من '+name);};}
  function bindBk(){$('#bkNow').onclick=()=>{download();toast('✔ تم تنزيل النسخة الاحتياطية');setTimeout(render,300);};
   $('#rsFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||!o.settings||!Array.isArray(o.data))throw 0;preview(o,f.name,rd.result);}catch(x){$('#rsPrev').innerHTML='<p class="bad">⚠ الملف مش نسخة احتياطية صالحة لهذا البرنامج</p>';}};rd.readAsText(f);};
-  $$('[data-un]').forEach(b=>b.onclick=async()=>{const u=(LSg('jv_undo')||[])[+b.dataset.un];if(!u)return;if(!isAdmin())return toast('التراجع يحتاج دخول المسؤول','warn');if(await ask('الرجوع للوضع اللي كان قبل: '+u.label+' ('+fdt(u.t)+')؟','نعم، ارجع'))doRestore(u.json,'تراجع: '+u.label);});}
+  $$('[data-un]').forEach(b=>b.onclick=async()=>{const u=(LSg('jv_undo')||[])[+b.dataset.un];if(!u)return;if(window.HOSTED)return toast('⛔ نقاط التراجع المحلية معطّلة في النسخة المنشورة لأنها قد تحمل نسخة قديمة وتمسح البيانات المشتركة. استخدم النسخة الاحتياطية.','warn');if(!isAdmin())return toast('التراجع يحتاج دخول المسؤول','warn');if(await ask('الرجوع للوضع اللي كان قبل: '+u.label+' ('+fdt(u.t)+')؟','نعم، ارجع'))doRestore(u.json,'تراجع: '+u.label);});}
  function viewLock(){const cnt=new Map();S.data.forEach(r=>{const m=iso(r.day).slice(0,7);cnt.set(m,(cnt.get(m)||0)+1);});lockedList().forEach(m=>{if(!cnt.has(m))cnt.set(m,0);});const ms=[...cnt.keys()].sort().reverse(),lk=new Set(lockedList()),adm=isAdmin();
   return `<div class="card"><h3>قفل الشهور</h3><p class="muted">الشهر المقفول: أي تعديل أو استيراد أو حذف لصفوفه بيترفض. يتفك القفل من هنا فقط${adminSet()?' (محتاج دخول المسؤول)':''}. ${adm?'':'<b class="bad">أنت مش داخل كمسؤول — العرض فقط.</b>'}</p>
   <div class="row"><button id="lkPrev" ${adm?'':'disabled'}>🔒 اقفل كل الشهور السابقة للشهر الحالي</button></div>
@@ -2560,7 +2560,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8b-20261129145000';window.__BUILD=BUILD;
+ const BUILD='v8d-20261129152500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
