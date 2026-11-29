@@ -307,14 +307,15 @@ function compute(S){
   const pLabel=pIsMonth?serToISO(pFrom).slice(0,7):serToISO(pFrom)+' → '+serToISO(pTo);
   const off=new Set(S.daysOff||[]), wk=new Set(Array.isArray(st.weekOff)?st.weekOff:[5,6]); const thr=Math.max(1,st.thr||1);
   const exl=(S.excl||[]).filter(e=>e.wc).map(e=>({w:norm(e.wc),lo:e.from==null?-1e9:e.from,hi:(e.from==null&&e.to==null)?1e9:(e.to==null?e.from:e.to)}));
+  const inl=(Array.isArray(st.kpiIncl)?st.kpiIncl:[]).filter(e=>e&&e.wc&&e.from!=null).map(e=>({w:norm(e.wc),lo:e.from,hi:e.to==null?e.from:e.to}));
   const theo=+st.theo||0, kw=norm(st.kw), frRule=st.frOn&&kw!=='';
   const recs=[], dayPlan=new Map();
   for(const m of S.map){
     const w=norm(m.name); if(!w||mapIdx.get(w)===undefined) continue;
     const ovr=+m.ovr>0?+m.ovr:0;
     for(const d of days){
-      const rows=by.get(key(w,d)); const exAny=(m.inc==='لا')||exl.some(e=>e.w===w&&e.lo<=d&&d<=e.hi);
-      let rec={wc:m.name,dept:m.dept||'',day:d,plan:0,run:0,ideal:0,qty:0,cap:0,hasRows:!!rows,excluded:false,auto:false,noKpi:exAny,reason:exAny?((m.inc==='لا')?'خارج المؤشرات (يدخل في حساب المؤشرات = لا)':'خارج المؤشرات بتاريخ (KPI Exclusions)'):''};
+      const rows=by.get(key(w,d)); const incOn=inl.some(e=>e.w===w&&e.lo<=d&&d<=e.hi),exAny=(m.inc==='لا'&&!incOn)||exl.some(e=>e.w===w&&e.lo<=d&&d<=e.hi);
+      let rec={wc:m.name,dept:m.dept||'',day:d,plan:0,run:0,ideal:0,qty:0,cap:0,hasRows:!!rows,excluded:false,auto:false,noKpi:exAny,reason:exAny?((m.inc==='لا'&&!incOn)?'خارج المؤشرات (يدخل في حساب المؤشرات = لا)':'خارج المؤشرات بتاريخ (KPI Exclusions)'):''};
       if(rows){
         {
           let L=0,S_=0,idealSec=0,q=0,qk=0;
@@ -931,6 +932,11 @@ function viewSettings(){
    ${S.excl.map((e,i)=>{const ok=S.map.some(m=>K.norm(m.name)===K.norm(e.wc));const bad=e.from!=null&&e.to!=null&&e.from>e.to;const s=!ok?'⚠ الاسم غير موجود في الخريطة':bad?'⚠ البداية بعد النهاية':(e.from==null&&e.to==null)?'✔ كل الأيام':e.to==null?'✔ يوم واحد':'✔ فترة';
     return `<tr data-i="${i}"><td><input data-e="wc" list="dl_wc" value="${esc(e.wc)}" class="w"></td><td><input type="date" data-e="from" value="${iso(e.from)}"></td><td><input type="date" data-e="to" value="${iso(e.to)}"></td><td><input data-e="reason" value="${esc(e.reason||'')}"></td><td class="st">${s}</td><td><button class="del" data-edel="${i}">حذف</button></td></tr>`;}).join('')}</tbody></table></div>
    <button id="addex" class="pri">+ إضافة استبعاد</button></div>
+   <div class="card"><h3>تضمين مركز عمل في المؤشرات بتاريخ</h3><p class="muted">للمراكز المضبوطة في «مراكز العمل» على «يدخل في حساب المؤشرات = لا». هنا تحدد الأيام التي يُحتسب فيها المركز في المؤشرات رغم ذلك، ويبقى ضبطه العام في «مراكز العمل» كما هو دون أي تغيير. «من يوم» فقط = يوم واحد، ومعه «إلى يوم» = فترة. لا يلغي الاستبعاد بتاريخ في الجدول السابق إن وُجد لنفس اليوم. يمكنك الحذف في أي وقت فيعود الحساب كما كان.</p>
+   <div class="tw"><table class="kt"><thead><tr><th>Work Center</th><th>من يوم</th><th>إلى يوم</th><th>السبب</th><th>الحالة</th><th></th></tr></thead><tbody>
+   ${(st.kpiIncl||[]).map((e,i)=>{const m=S.map.find(m=>K.norm(m.name)===K.norm(e.wc));const bad=e.from!=null&&e.to!=null&&e.from>e.to;const s=!m?'⚠ الاسم غير موجود في الخريطة':m.inc!=='لا'?'ℹ المركز محسوب أصلًا في المؤشرات':e.from==null?'⚠ حدّد اليوم':bad?'⚠ البداية بعد النهاية':e.to==null?'✔ يوم واحد':'✔ فترة';
+    return `<tr data-i="${i}"><td><input data-n="wc" list="dl_wc" value="${esc(e.wc)}" class="w"></td><td><input type="date" data-n="from" value="${iso(e.from)}"></td><td><input type="date" data-n="to" value="${iso(e.to)}"></td><td><input data-n="reason" value="${esc(e.reason||'')}"></td><td class="st">${s}</td><td><button class="del" data-ndel="${i}">حذف</button></td></tr>`;}).join('')||'<tr><td colspan="6" class="muted">لا يوجد تضمين</td></tr>'}</tbody></table></div>
+   <button id="addinc" class="pri">+ إضافة تضمين</button></div>
    <div class="card"><h3>إعدادات</h3><div class="form"><label><input type="checkbox" id="as" ${st.autoStop?'checked':''}> تفعيل التوقف التلقائي (أي مركز عمل غير مسجل في يوم عمل — يظهر في ساعات التوقف، ويدخل في المؤشرات فقط إذا كانت «يدخل في حساب المؤشرات = نعم»)</label>
    <label>أقل عدد صفوف في Data حتى يُحتسب اليوم يوم عمل <input type="number" id="thr" min="1" value="${st.thr}" style="width:80px"></label>
    <div><b>الإجازة الأسبوعية</b> <span class="muted">(لا يُحتسب توقف تلقائي في هذه الأيام، ولا تُعدّ يوم عمل)</span></div><div class="row">${WEEKN.map((n,i)=>`<label><input type="checkbox" data-wk="${i}" ${weekOffSet().has(i)?'checked':''}> ${n}</label>`).join('')}</div>
@@ -940,6 +946,9 @@ function viewSettings(){
    <label>كلمة الإنتاج الفعلي (في اسم الصنف) <input id="kw" value="${esc(st.kw)}" style="width:120px"></label></div></div></div>`;}
 function bindSettings(){const st=S.settings;bindAdminCard();
   $('#addex').onclick=()=>{S.excl.push({wc:'',from:null,to:null,reason:''});save();render();};
+  $('#addinc').onclick=()=>{if(!Array.isArray(st.kpiIncl))st.kpiIncl=[];st.kpiIncl.push({wc:'',from:null,to:null,reason:''});save();render();};
+  $$('[data-n]').forEach(el=>el.onchange=()=>{const i=+el.closest('tr').dataset.i,f=el.dataset.n,e=(st.kpiIncl||[])[i];if(!e)return;if(f==='from'||f==='to')e[f]=isoToSer(el.value);else e[f]=el.value;save();render();});
+  $$('[data-ndel]').forEach(b=>b.onclick=()=>{(st.kpiIncl||[]).splice(+b.dataset.ndel,1);save();render();toast('✔ تم إلغاء التضمين');});
   $$('[data-e]').forEach(el=>el.onchange=()=>{const i=+el.closest('tr').dataset.i,f=el.dataset.e,e=S.excl[i];if(f==='from'||f==='to')e[f]=isoToSer(el.value);else e[f]=el.value;save();render();});
   $$('[data-edel]').forEach(b=>b.onclick=()=>{S.excl.splice(+b.dataset.edel,1);save();render();toast('✔ تم إلغاء الاستبعاد');});
   $('#as').onchange=e=>{st.autoStop=e.target.checked;save();render();};$('#thr').onchange=e=>{st.thr=Math.max(1,+e.target.value||1);save();render();};
@@ -2560,7 +2569,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8f-20261129161000';window.__BUILD=BUILD;
+ const BUILD='v8g-20261129163000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
