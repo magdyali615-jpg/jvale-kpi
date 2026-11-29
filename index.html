@@ -1101,7 +1101,7 @@ function mtApply(m,minutes){
   return s;}
 function mtUI(m,d){
   const rows=mtEligible(m).slice().sort((a,b)=>((+b.qty||0)*(+b.cyc||0))-((+a.qty||0)*(+a.cyc||0)));
-  const mtH=m.mt/60,thH=m.theo/60,diff=m.mt-m.theo,eff=m.theo>0?m.mt/m.theo*100:0;
+  const mtH=m.mt/60,thH=m.theo/60,diff=m.mt-m.theo,eff=m.mt>0?m.theo/m.mt*100:0,effC=eff>=100?'var(--good)':eff>=70?'var(--warn)':'var(--bad)';
   const tile=(v,l,sub)=>`<div style="text-align:center;min-width:64px"><div class="muted" style="font-size:11px">${l}</div><b style="font-size:14px">${v}</b>${sub?`<div class="muted" style="font-size:10.5px">${sub}</div>`:''}</div>`;
   let h=`<div style="margin:10px 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)">
    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -1109,7 +1109,7 @@ function mtUI(m,d){
        <input id="bd_mt" type="number" step="any" min="0" value="${m.mt>0?r2(m.mt):''}" placeholder="مثال 280" style="width:100%;font-weight:700"></div>
      ${tile(m.theo>0?r2(m.theo)+' د':'—','النظري الكلي',m.theo>0?r2(thH)+' ساعة':'')}
      ${tile(rows.length,'أصناف','')}
-     ${m.mt>0?tile(`<span style="color:${diff>=0?'var(--good)':'var(--warn)'}">${diff>=0?'+':''}${r2(diff)} د</span>`,'الفرق',m.theo>0?'كفاءة '+r2(eff)+'%':''):''}
+     ${m.mt>0?tile(`<span style="color:${diff>0?'var(--warn)':'var(--good)'}">${diff>0?'زيادة ':'توفير '}${r2(Math.abs(diff))} د</span>`,'الفرق عن النظري',''):''}${m.mt>0&&m.theo>0?tile(`<span style="color:${effC}">${r2(eff)}%</span>`,'الكفاءة','النظري ÷ الفعلي'):''}
    </div>
    ${rows.length?`<button type="button" id="bd_mtfill" class="pri" style="width:100%;margin-top:8px">⤓ املأ ساعات الأصناف من التوزيع</button>
    <div class="muted" style="font-size:11px;margin-top:4px">بينزّل ساعات كل صنف في خانته في «المسجَّل اليوم» تحت. الأصناف اللي مفيهاش زمن دورة بتتخطى، وأي ساعات كتبتها بإيدك بتتساب زي ما هي.</div>`:''}`;
@@ -1117,7 +1117,7 @@ function mtUI(m,d){
   else if(m.theo<=0)h+=`<div class="muted" style="font-size:11.5px;margin-top:6px;color:var(--warn)">مفيش زمن دورة مسجل لأصناف الماكينة (${m.cycMiss} صنف) — أدخل «ث/قطعة» لكل صنف الأول عشان يتحسب النظري.</div>`;
   else{
     h+=`<table style="width:100%;font-size:11.5px;margin-top:8px;border-collapse:collapse"><thead><tr>
-      <th style="text-align:right;padding:3px">الصنف</th><th style="padding:3px">كمية</th><th style="padding:3px">ث/قطعة</th><th style="padding:3px">نظري (د)</th><th style="padding:3px">النسبة</th><th style="padding:3px">ساعات</th></tr></thead><tbody>`;
+      <th style="text-align:right;padding:3px">الصنف</th><th style="padding:3px">كمية</th><th style="padding:3px">ث/قطعة</th><th style="padding:3px">نظري (د)</th><th style="padding:3px">حصته من الزمن النظري</th><th style="padding:3px">ساعات</th></tr></thead><tbody>`;
     rows.forEach(r=>{const th=(+r.qty||0)*(+r.cyc||0)/60,share=m.theo>0?th/m.theo*100:0,man=r.x&&r.x.mtMan&&!(r.x&&r.x.mtAuto);
       const nm=String(r.prod||'');const short=nm.length>28?nm.slice(0,28)+'…':nm;
       h+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(short)}</td><td style="text-align:center">${r2(+r.qty||0)}</td><td style="text-align:center">${(+r.cyc>0)?r2(+r.cyc):'<span style="color:var(--warn)">—</span>'}</td><td style="text-align:center">${r2(th)}</td><td style="text-align:center">${r2(share)}%</td><td style="text-align:center"><b>${(+r.cyc>0)?(man?r4(r.hrs)+' ي':r4(r.hrs)):'—'}</b></td></tr>`;});
@@ -2560,7 +2560,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8e-20261129153500';window.__BUILD=BUILD;
+ const BUILD='v8f-20261129161000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
