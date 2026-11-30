@@ -2567,10 +2567,28 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   sv.forEach(b=>b.addEventListener('click',()=>{const n=S.data.length,pid=BO.dr.plan,pn=String(BO.dr.prod||'').trim();if(!pid)return;setTimeout(()=>{if(S.data.length>n){const r=S.data[S.data.length-1];if(r&&String(r.prod).trim()===pn&&(!r.x||!r.x.plan)){r.x=Object.assign({},r.x||{},{plan:{l:pid}});save();recompute();{const ln=PL().lines.find(z=>z.id===pid),dn=progress().get(pid)||0;if(ln&&dn>ln.q+1e-9)toast(`⚠ الكمية المسجلة (${nf(dn)}) أكبر من الخطة (${nf(ln.q)}) للأوردر ${ln.order}`,'warn');}try{drawDrawer();drawEntryRows();}catch(e){}}}},0);},true));
   el.querySelectorAll('[data-bp]').forEach(b=>b.addEventListener('click',()=>{delete BO.dr.plan;},true));
  }catch(e){console.error('plan drawer',e);}};
+ /* v8j: where this item was recorded before (per machine: last date, qty, total) */
+ function histHtml(m,prodRaw){const k=K.norm(prodRaw);if(!k)return '';const d=entryDay(),cur=K.norm(m.wc),by=new Map();
+  for(const r of S.data){if(r.x&&r.x.draft)continue;if(isStop(r))continue;if(K.norm(r.prod)!==k)continue;const w=K.norm(r.wc);if(!w)continue;if(w===cur&&r.day===d)continue;
+   let g=by.get(w);if(!g){g={wc:String(r.wc).trim(),last:-1,lq:0,tot:0,days:new Set()};by.set(w,g);}
+   const q=+r.qty||0;g.tot+=q;g.days.add(r.day);if(r.day>g.last){g.last=r.day;g.lq=q;}else if(r.day===g.last)g.lq+=q;}
+  const rm=v=>Math.round(v*100)/100,row=(g,own)=>`<div style="margin:3px 0"><b>${esc(g.wc)}</b>${own?' <span class="muted">(هذه الماكينة)</span>':''} — آخر تسجيل <b>${esc(String(iso(g.last)))}</b> بكمية <b>${rm(g.lq)}</b> <span class="muted">· الإجمالي ${rm(g.tot)} في ${g.days.size} يوم</span></div>`;
+  const all=[...by.entries()],oth=all.filter(e=>e[0]!==cur).map(e=>e[1]).sort((a,b)=>b.last-a.last),own=by.get(cur);
+  let h='';
+  if(oth.length)h+=`<div><b>سبق تسجيله على ماكينات أخرى</b></div>`+oth.map(g=>row(g,false)).join('');
+  else h+=`<div class="muted">لم يُسجَّل هذا الصنف على ماكينة أخرى من قبل</div>`;
+  if(own)h+=`<div style="margin-top:4px"><b>على هذه الماكينة</b></div>`+row(own,true);
+  if(BO.dr.plan){const x=PL().lines.find(z=>z.id===BO.dr.plan);if(x){const dn=progress().get(x.id)||0;h+=`<div style="margin-top:4px">الخطة (${esc(x.order)}): <b>${rm(x.q)}</b> · المسجَّل <b>${rm(dn)}</b> · المتبقي <b>${rm(Math.max(0,x.q-dn))}</b></div>`;}}
+  return h;}
+ const _dd3=drawDrawer;
+ drawDrawer=function(){_dd3.apply(this,arguments);try{const el=$('#bdrawer'),inp=$('#bd_prod');if(!el||!inp)return;const m=boardData(entryDay()).find(x=>x.n===BO.sel);if(!m)return;
+  const box=document.createElement('div');box.id='bd_hist';box.style.cssText='font-size:12px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--soft)';
+  ($('#bd_pl')||inp).after(box);const upd=()=>{const h=histHtml(m,inp.value);box.innerHTML=h;box.style.display=h?'':'none';};upd();inp.addEventListener('input',upd);inp.addEventListener('change',upd);
+ }catch(e){console.error('hist panel',e);}};
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8i-20261130093000';window.__BUILD=BUILD;
+ const BUILD='v8j-20261130100100';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
