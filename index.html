@@ -2570,7 +2570,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8h-20261130090500';window.__BUILD=BUILD;
+ const BUILD='v8i-20261130093000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2660,6 +2660,14 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  {let n=0;const iv=setInterval(()=>{n++;if(window.__fbRole==='owner'&&!window.__emu){clearInterval(iv);try{startListen();}catch(e){}}else if(n>600)clearInterval(iv);},500);}
 })();
 
+/* v8i: keep page scroll + inner list scroll across re-renders of the same tab */
+(function(){const R0=render;let lt=null;const SEL='.tw,[style*="overflow"]';
+ render=function(){let sv=null;
+  try{const v=document.getElementById('view');if(v&&lt===tab){const els=[...v.querySelectorAll(SEL)];sv={x:window.scrollX,y:window.scrollY,n:els.length,s:els.map(e=>[e.scrollTop,e.scrollLeft])};}}catch(e){}
+  const r=R0.apply(this,arguments);
+  try{lt=tab;if(sv){const v=document.getElementById('view');if(v){const els=[...v.querySelectorAll(SEL)];if(els.length===sv.n)els.forEach((e,i)=>{const p=sv.s[i];if(p[0]||p[1]){e.scrollTop=p[0];e.scrollLeft=p[1];}});}window.scrollTo(sv.x,sv.y);}}catch(e){}
+  return r;};
+})();
 render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
 })();
 </script>
