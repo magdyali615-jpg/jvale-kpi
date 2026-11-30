@@ -2643,7 +2643,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v13-20261130163000';window.__BUILD=BUILD;
+ const BUILD='v14-20261130172000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2882,9 +2882,9 @@ async function enterFallback(why){
 }
 window.__v11fallback=()=>enterFallback('quota');
 window.__v11err=e=>{if(e&&e.code==='resource-exhausted'){QS.exhausted=true;qUpdate();if(!cloudReady())enterFallback('quota');}};
-function banner(){let b=document.getElementById('v11bar');if(!window.__fallback||!isOwner()){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='v11bar';b.style.cssText='position:sticky;top:0;z-index:9000;background:#b45309;color:#fff;padding:8px 14px;font:700 13px/1.6 system-ui;text-align:center';document.body.insertBefore(b,document.body.firstChild);}
+function banner(){let b=document.getElementById('v11bar');if(!window.__fallback||!isOwner()){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='v11bar';b.className='card bnr';b.style.cssText='margin-bottom:18px;padding:12px 18px;font-size:13.5px;line-height:1.7';}const v=document.getElementById('view');if(v&&b.parentNode!==v)v.insertAdjacentElement('afterbegin',b);
   const t=QS.snapData?fmt(QS.snapData.ts):'—';
-  b.textContent='⚠ وضع الطوارئ: حصة Firebase خلصت. العرض من نسخة احتياطية بتاريخ '+t+'. تسجيلك يُحفظ في النسخة الاحتياطية وتُزامنه لاحقًا بزر المزامنة.';}
+  b.innerHTML='<b style="color:var(--warn)">⚠ وضع الطوارئ</b><span style="color:var(--ink)">حصة Firebase خلصت. العرض من نسخة احتياطية بتاريخ '+t+'. تسجيلك يُحفظ في النسخة الاحتياطية وتُزامنه لاحقًا بزر المزامنة.</span>';}
 {const P0=pill;pill=function(){P0.apply(this,arguments);if(window.__fallback&&!isOwner()&&QS.snapData){const p=$('#savest');if(p){p.className='pill ok';p.textContent='آخر تحديث: '+fmt(QS.snapData.ts);}}};}
 
 /* ---- owner-only status indicator + panel ---- */
@@ -2939,6 +2939,7 @@ async function syncFlow(){
     const p=Object.assign({},sn,{ts:Date.now(),mode:'normal',rows,base,edits});await pushPayload(p,'sync');
     if(!fails.length){toast('✔ تمت المزامنة إلى Firebase');setTimeout(()=>location.reload(),1200);}else o.querySelector('#s_ok').disabled=false;};
 }
+{const RR0=render;render=function(){const r=RR0.apply(this,arguments);try{banner();}catch(e){}return r;};}
 /* ---- v12: viewers poll the snapshot (static file, zero Firestore reads); owner emergency writes debounced 15s ---- */
 {const CS0=cloudSchedule;cloudSchedule=function(){if(window.__fallback&&isOwner()){CLOUD.status='saving';clearTimeout(CLOUD.timer);CLOUD.timer=setTimeout(cloudFlush,15000);return;}return CS0.apply(this,arguments);};}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__fallback&&isOwner()&&CLOUD.status==='saving'){clearTimeout(CLOUD.timer);cloudFlush();}});
