@@ -2643,7 +2643,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v11-20261130150000';window.__BUILD=BUILD;
+ const BUILD='v12-20261130160000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2939,6 +2939,26 @@ async function syncFlow(){
     const p=Object.assign({},sn,{ts:Date.now(),mode:'normal',rows,base,edits});await pushPayload(p,'sync');
     if(!fails.length){toast('✔ تمت المزامنة إلى Firebase');setTimeout(()=>location.reload(),1200);}else o.querySelector('#s_ok').disabled=false;};
 }
+/* ---- v12: viewers poll the snapshot (static file, zero Firestore reads); owner emergency writes debounced 15s ---- */
+{const CS0=cloudSchedule;cloudSchedule=function(){if(window.__fallback&&isOwner()){CLOUD.status='saving';clearTimeout(CLOUD.timer);CLOUD.timer=setTimeout(cloudFlush,15000);return;}return CS0.apply(this,arguments);};}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__fallback&&isOwner()&&CLOUD.status==='saving'){clearTimeout(CLOUD.timer);cloudFlush();}});
+window.addEventListener('beforeunload',e=>{if(window.__fallback&&isOwner()&&CLOUD.status==='saving'){e.preventDefault();e.returnValue='';}});
+let pollBusy=false;
+setInterval(async()=>{
+  if(!window.__fallback||isOwner()||pollBusy||document.visibilityState!=='visible'||!QS.snapData)return;
+  pollBusy=true;
+  try{
+    const r=await fetch('snapshot.enc.json',{cache:'no-cache'});if(!r.ok)return;
+    const sn=await SNAP.dec(await r.text());
+    if(!sn||!(sn.ts>QS.snapData.ts))return;
+    const ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modal=document.querySelector('.modal');
+    if(typing||modal)return; /* try again next tick, never interrupt */
+    const y=window.scrollY;
+    QS.snapData=sn;applySnap(sn);try{recompute();render();pill();}catch(e){}
+    window.scrollTo(0,y);
+  }catch(e){}finally{pollBusy=false;}
+},30000);
+
 window.__v11=true;
 setTimeout(()=>{if(isOwner()&&tokGet())snapAuto();},15000);
 setInterval(()=>{if(isOwner()&&tokGet()&&!window.__fallback&&cloudReady()&&!QS.lastPush&&!QS.autoSig)snapAuto();},20000);
