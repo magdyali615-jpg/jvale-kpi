@@ -371,18 +371,31 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
     if(!o){o=document.createElement('div');o.id='fbover';
       o.style.cssText='position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.82);backdrop-filter:blur(3px)';
       document.body.appendChild(o);}
-    o.innerHTML='<div style="background:var(--card,#141c26);color:var(--fg,#e6ecf2);border:1px solid var(--line,#243040);border-radius:14px;padding:22px 24px;max-width:420px;text-align:center;font:15px/1.7 system-ui">'
+    o.innerHTML='<div style="background:var(--card,#141c26);color:var(--ink,#e6ecf2);border:1px solid var(--line,#243040);border-radius:14px;padding:22px 24px;max-width:420px;text-align:center;font:15px/1.7 system-ui">'
       +'<div style="font-weight:800;font-size:18px;margin-bottom:6px">'+(opt.title||'Jvale — تسجيل الدخول')+'</div>'
       +'<div style="opacity:.85;margin-bottom:14px">'+msg+'</div>'
-      +(btn?'<button id="fblogin" style="background:#2563eb;color:#fff;border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:15px;cursor:pointer">تسجيل الدخول عبر Google</button>':'')
+      +(btn?'<div style="text-align:right"><label style="display:block;font-size:13px;opacity:.8;margin:6px 0 4px">اسم المستخدم</label><input id="fbu" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px"><label style="display:block;font-size:13px;opacity:.8;margin:12px 0 4px">كلمة المرور</label><div style="position:relative"><input id="fbp" type="password" autocomplete="current-password" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px"><button type="button" id="fbsh" style="position:absolute;left:8px;top:7px;background:transparent;border:0;color:inherit;opacity:.65;cursor:pointer;font-size:13px">إظهار</button></div></div><button id="fblogin" style="margin-top:18px;width:100%;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer">تسجيل الدخول</button><div style="margin-top:12px;font-size:12px;opacity:.6">الحسابات يُنشئها مسؤول النظام فقط. عند نسيان كلمة المرور راجع المسؤول.</div><div style="margin-top:10px"><a id="fbg" style="font-size:12px;opacity:.55;text-decoration:underline;cursor:pointer">دخول المسؤول عبر Google</a></div>':'')
       +(opt.out?'<button id="fbout" style="background:transparent;color:inherit;border:1px solid var(--line,#243040);border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer">تسجيل الخروج</button>':'')
       +'<div id="fberr" style="color:#f0a;margin-top:10px;font-size:13px"></div></div>';
-    if(btn) $q('#fblogin').onclick=signIn;
+    if(btn){$q('#fblogin').onclick=pwSignIn;$q('#fbg').onclick=signIn;$q('#fbsh').onclick=()=>{const p=$q('#fbp'),h=p.type==='password';p.type=h?'text':'password';$q('#fbsh').textContent=h?'إخفاء':'إظهار';};[$q('#fbu'),$q('#fbp')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')pwSignIn();});setTimeout(()=>{try{$q('#fbu').focus();}catch(e){}},50);}
     if(opt.out) $q('#fbout').onclick=()=>{firebase.auth().signOut();};
   }
   function hide(){const o=document.getElementById('fbover');if(o)o.remove();}
   function err(m){const e=$q('#fberr');if(e)e.textContent=m;}
 
+  const PWD='@users.jvale.invalid';
+  async function pwSignIn(){
+    err('');const u=(($q('#fbu')||{}).value||'').trim().toLowerCase(),p=($q('#fbp')||{}).value||'';
+    if(!u||!p){err('أدخل اسم المستخدم وكلمة المرور.');return;}
+    if(!/^[a-z0-9.]{2,30}$/.test(u)){err('اسم المستخدم أو كلمة المرور غير صحيحة.');return;}
+    const b=$q('#fblogin');if(b){b.disabled=true;b.style.opacity='.6';}
+    try{await firebase.auth().signInWithEmailAndPassword(u+PWD,p);}
+    catch(e){const c=e&&e.code;if(b){b.disabled=false;b.style.opacity='';}
+      if(c==='auth/too-many-requests')err('محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.');
+      else if(c==='auth/network-request-failed')err('تعذّر الاتصال بالشبكة.');
+      else if(c==='auth/operation-not-allowed')err('تسجيل الدخول بكلمة المرور غير مفعّل بعد.');
+      else err('اسم المستخدم أو كلمة المرور غير صحيحة.');}
+  }
   async function signIn(){
     err('');
     try{
@@ -403,10 +416,29 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
     if(!window.FB_CONFIG){overlay('إعدادات Firebase غير موجودة في الصفحة.',false);return;}
     if(!firebase.apps.length)firebase.initializeApp(window.FB_CONFIG);
     firebase.auth().onAuthStateChanged(async u=>{
-      if(!u){overlay('هذه الصفحة تحتوي على بيانات الإنتاج. سجّل الدخول بحساب Google المُصرَّح له.',true);return;}
+      if(!u){overlay('هذه الصفحة تحتوي على بيانات الإنتاج. سجّل الدخول باسم المستخدم وكلمة المرور.',true);return;}
       const email=String(u.email||'').toLowerCase();
       window.__fbUser={uid:u.uid,email:email,name:u.displayName||email};
       let role=null,perms={};
+      const isPw=(u.providerData||[]).some(p=>p.providerId==='password');
+      if(isPw){
+        let ad=null;
+        try{const s0=await firebase.firestore().doc('accounts/'+u.uid).get();ad=s0.exists?s0.data():null;}
+        catch(e){overlay('تعذّر التحقق من الحساب. حاول مرة أخرى لاحقًا.',false,{title:'Jvale — تعذّر التحقق',out:true});return;}
+        const aref=firebase.firestore().doc('accounts/'+u.uid);
+        const awatch=()=>{aref.onSnapshot(s2=>{const x=s2.data()||{};if(x.status!==(ad&&ad.status)||JSON.stringify(x.perms||{})!==JSON.stringify((ad&&ad.perms)||{}))location.reload();},()=>{});};
+        if(!ad||ad.status!=='approved'){overlay('هذا الحساب غير مُفعّل أو تم إيقافه. راجع مسؤول النظام.',false,{title:'Jvale — الحساب غير مُفعّل',out:true});awatch();return;}
+        const pp=ad.perms||{};
+        if(!['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','plan','planEdit','map','set','tg','data','bk','lock','audit'].some(k=>pp[k]===true)){overlay('تم تفعيل الحساب لكن لم تُمنح له أي صلاحية بعد. راجع مسؤول النظام.',false,{title:'Jvale — بانتظار الصلاحيات',out:true});awatch();return;}
+        window.__dispName=ad.name||u.displayName||'';
+        if(ad.mustChange){const ok=await new Promise(res=>{let o=document.getElementById('fbover');if(!o){overlay('',false);o=document.getElementById('fbover');}
+          o.innerHTML='<div style="background:var(--card,#141c26);color:var(--ink,#e6ecf2);border:1px solid var(--line,#243040);border-radius:14px;padding:22px 24px;width:380px;max-width:92vw;text-align:right;font:15px/1.7 system-ui"><div style="font-weight:800;font-size:18px;text-align:center;margin-bottom:6px">Jvale — تغيير كلمة المرور</div><div style="opacity:.85;margin-bottom:10px;font-size:14px">لأمان حسابك، اختر كلمة مرور جديدة قبل المتابعة (8 أحرف على الأقل).</div><input id="fbn1" type="password" placeholder="كلمة المرور الجديدة" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px;margin-bottom:8px"><input id="fbn2" type="password" placeholder="أعد كتابتها" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px"><button id="fbnok" style="margin-top:14px;width:100%;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:15px;cursor:pointer">حفظ ومتابعة</button><div id="fberr" style="color:#f0a;margin-top:10px;font-size:13px;text-align:center"></div></div>';
+          const go=async()=>{const a=$q('#fbn1').value,b=$q('#fbn2').value;if(a.length<8){err('كلمة المرور أقل من 8 أحرف.');return;}if(a!==b){err('كلمتا المرور غير متطابقتين.');return;}
+            try{await u.updatePassword(a);await aref.update({mustChange:false});res(true);}catch(e){err((e&&e.code==='auth/requires-recent-login')?'انتهت جلسة الدخول، سجّل الدخول من جديد.':'تعذّر تغيير كلمة المرور: '+((e&&e.message)||e));}};
+          $q('#fbnok').onclick=go;$q('#fbn2').onkeydown=e=>{if(e.key==='Enter')go();};});
+          if(!ok)return;}
+        role='user';perms=pp;awatch();
+      }else
       if(u.uid===window.FB_OWNER_UID){role='owner';perms={own:true};['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','plan','planEdit','map','set','tg','data','bk','lock','audit'].forEach(k=>perms[k]=true);const m=/[#&]as=([A-Za-z,]*)/.exec(location.hash||'');if(m){window.__emu=true;perms={};m[1].split(',').forEach(k=>{if(k)perms[k]=true;});}}
       else{
         const ref=firebase.firestore().doc('access/'+email);
@@ -430,7 +462,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
           overlay('تم إرسال طلب الوصول للحساب '+email+'. سيظهر المحتوى فور موافقة مسؤول النظام على طلبك، ولا حاجة لإعادة الدخول.',false,{title:'Jvale — بانتظار الموافقة',out:true});watch();return;}
       }
       window.__fbRole=role;window.__perms=perms;window.__perm=k=>perms[k]===true;window.__any=(...a)=>a.some(k=>perms[k]===true);
-      try{localStorage.setItem('jvale_user_name',u.displayName||email);}catch(e){}
+      try{localStorage.setItem('jvale_user_name',window.__dispName||u.displayName||email);}catch(e){}
       hide();
       if(resolveAuth){resolveAuth();resolveAuth=null;}
     });
@@ -2588,7 +2620,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8k-20261130122000';window.__BUILD=BUILD;
+ const BUILD='v9-20261130123000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2653,10 +2685,60 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
    <h4 style="margin-top:18px">المستخدمون المقبولون (${by('approved').length})</h4>${table(by('approved'),'لا يوجد مستخدمون مقبولون بعد.')}
    <h4 style="margin-top:18px">الطلبات المرفوضة (${by('rejected').length})</h4>${table(by('rejected'),'لا توجد طلبات مرفوضة.')}
    <p class="muted" style="margin-top:12px">كل من يسجّل الدخول بحساب Google يظهر طلبه هنا ولا يرى أي بيانات حتى توافق عليه وتحدد الأقسام المسموح بها. تُطبَّق الصلاحيات على مستوى الخادم، وليس بإخفاء التبويبات فقط. الإعدادات وقفل الشهور والنسخ الاحتياطية وإدارة المستخدمين للمسؤول وحده. حسابك كمسؤول دائم ولا يمكن إلغاؤه.</p>`;}
- function viewUsers(){startListen();return `<div class="card"><h3>المستخدمون وطلبات الانضمام</h3><div id="usr">جارٍ التحميل...</div></div>`;}
+ /* ===== v9: username + password accounts (admin creates; Firestore accounts/<uid>) ===== */
+ const DOMAIN='@users.jvale.invalid';
+ let ACC=[],accStarted=false;
+ const PRN={view:'مشاهدة فقط',plan:'مشاهدة + الخطة',rec:'مسجل بيانات',all:'كل الأقسام'};
+ const presetOf=p=>{p=p||{};const ks=Object.keys(p).filter(k=>p[k]).sort().join();for(const r of PRE){if(Object.keys(r[2]).sort().join()===ks)return r[0];}return '';};
+ function accListen(){if(accStarted||window.__fbRole!=='owner')return;accStarted=true;
+  db().collection('accounts').onSnapshot(s=>{ACC=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(tab==='users'&&!document.querySelector('.modal'))drawAcc();},e=>{console.error('accounts',e);accStarted=false;});}
+ function genPw(){const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',out=[],buf=new Uint8Array(1);while(out.length<12){crypto.getRandomValues(buf);if(buf[0]<A.length*4)out.push(A[buf[0]%A.length]);}return out.join('');}
+ function drawAcc(){const box=document.getElementById('acc');if(!box)return;
+  const rows=ACC.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  box.innerHTML=`<div class="row" style="align-items:center;margin-bottom:8px"><button class="pri" id="acc_new">+ إنشاء حسابات</button><span class="muted">الحسابات يُنشئها المسؤول فقط. كلمة المرور تظهر لك مرة واحدة عند الإنشاء ولا تُحفظ في أي مكان.</span></div>`
+   +(rows.length?`<div class="tw"><table class="kt"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th><th>الصلاحية</th><th>تغيير كلمة المرور</th><th></th></tr></thead><tbody>${rows.map(a=>{const pr=presetOf(a.perms);return `<tr data-id="${esc(a.id)}"><td>${esc(a.name||'—')}</td><td dir="ltr" style="text-align:right">${esc(a.username||'')}</td><td>${a.status==='approved'?'✔ مفعّل':'⛔ موقوف'}</td><td><select data-ap>${PRE.map(r=>`<option value="${r[0]}" ${pr===r[0]?'selected':''}>${r[1]}</option>`).join('')}${pr?'':'<option value="" selected>مخصص</option>'}</select></td><td>${a.mustChange?'مطلوب عند أول دخول':'تم'}</td><td>${a.status==='approved'?`<button class="danger" data-at="rejected">إيقاف</button>`:`<button data-at="approved">تفعيل</button>`}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="muted">لا توجد حسابات بعد.</p>');
+  const nb=document.getElementById('acc_new');if(nb)nb.onclick=openNew;
+  box.querySelectorAll('tr[data-id]').forEach(tr=>{const id=tr.dataset.id;
+   const sel=tr.querySelector('[data-ap]');if(sel)sel.onchange=async()=>{const r=PRE.find(x=>x[0]===sel.value);if(!r)return;try{await db().doc('accounts/'+id).update({perms:fix(Object.assign({},r[2])),decidedAt:Date.now()});toast('✔ تم تحديث الصلاحية: '+r[1]);}catch(e){toast('تعذّر التعديل: '+((e&&e.message)||e),'warn');}};
+   const b=tr.querySelector('[data-at]');if(b)b.onclick=async()=>{const st=b.dataset.at;if(st==='rejected'&&!await ask('إيقاف هذا الحساب؟ سيفقد الوصول فورًا.','نعم، إيقاف'))return;try{await db().doc('accounts/'+id).update({status:st,decidedAt:Date.now()});toast(st==='approved'?'✔ تم تفعيل الحساب':'تم إيقاف الحساب');}catch(e){toast('تعذّر التنفيذ: '+((e&&e.message)||e),'warn');}};});}
+ const accErr=e=>{const c=e&&e.code;return c==='auth/email-already-in-use'?'اسم المستخدم محجوز، اختر اسمًا آخر':c==='auth/weak-password'?'كلمة المرور ضعيفة':c==='auth/operation-not-allowed'?'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل في Firebase بعد':c==='auth/network-request-failed'?'تعذّر الاتصال بالشبكة':((e&&e.message)||String(e));};
+ async function makeAccount(username,name,preset){
+  const email=username+DOMAIN,pw=genPw(),pre=PRE.find(r=>r[0]===preset)||PRE[0];
+  const app2=firebase.initializeApp(window.FB_CONFIG,'sec'+Date.now()+Math.floor(Math.random()*1e5));let uid;
+  try{const a2=app2.auth(),cred=await a2.createUserWithEmailAndPassword(email,pw);uid=cred.user.uid;try{await cred.user.updateProfile({displayName:name});}catch(e){}await a2.signOut();}finally{try{await app2.delete();}catch(e){}}
+  await db().doc('accounts/'+uid).set({username,name,status:'approved',perms:fix(Object.assign({},pre[2])),mustChange:true,at:Date.now(),by:(window.__fbUser||{}).email||''});
+  return {username,name,pw};}
+ function openNew(){const o=document.createElement('div');o.className='modal';
+  o.innerHTML=`<div class="mbox" style="max-width:640px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">إنشاء حسابات جديدة</h3>
+  <p class="muted" style="margin:4px 0">اكتب كل مستخدم في سطر بهذا الشكل: <b dir="ltr">اسم_المستخدم | الاسم الظاهر | الصلاحية</b> — الصلاحية واحدة من: view (مشاهدة فقط)، plan (مشاهدة + الخطة)، rec (مسجل بيانات)، all (كل الأقسام). اسم المستخدم حروف إنجليزية صغيرة وأرقام ونقطة فقط.</p>
+  <textarea id="an_t" rows="10" dir="ltr" style="width:100%;box-sizing:border-box;font-family:monospace"></textarea>
+  <div id="an_e" style="color:#f0a;margin:6px 0;min-height:18px;font-size:13px"></div>
+  <div class="row"><button class="pri" id="an_ok">إنشاء الحسابات</button><button id="an_x">إغلاق</button></div></div>`;
+  document.body.appendChild(o);const $o=s=>o.querySelector(s);$o('#an_x').onclick=()=>o.remove();
+  $o('#an_ok').onclick=async()=>{const err=m=>{$o('#an_e').textContent=m;};err('');
+   const lines=$o('#an_t').value.split('\n').map(l=>l.trim()).filter(Boolean),items=[],seen=new Set(ACC.map(a=>a.username));
+   for(const l of lines){const p=l.split('|').map(x=>x.trim());if(p.length<2||!p[0]||!p[1])return err('سطر غير مكتمل: '+l);const u=p[0].toLowerCase(),pr=(p[2]||'view').toLowerCase();
+    if(!/^[a-z0-9.]{2,30}$/.test(u))return err('اسم مستخدم غير صالح: '+p[0]);if(!PRN[pr])return err('صلاحية غير معروفة في السطر: '+l);if(seen.has(u))return err('اسم المستخدم مكرر أو موجود: '+u);seen.add(u);items.push([u,p[1],pr]);}
+   if(!items.length)return err('لا توجد أسطر');
+   if(!await ask('إنشاء '+items.length+' حساب؟ ستظهر كلمات المرور مرة واحدة فقط بعد الإنشاء.','نعم، إنشاء'))return;
+   $o('#an_ok').disabled=true;const done=[],fail=[];
+   for(const it of items){try{done.push(await makeAccount(it[0],it[1],it[2]));}catch(e){fail.push(it[0]+': '+accErr(e));}}
+   o.remove();showPw(done,fail);};}
+ function showPw(done,fail){const o=document.createElement('div');o.className='modal';
+  const txt=done.map(d=>d.name+'\t'+d.username+'\t'+d.pw).join('\n');
+  o.innerHTML=`<div class="mbox" style="max-width:720px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">بيانات الدخول</h3>
+  <p style="color:#f0a;margin:4px 0"><b>كلمات المرور تظهر هنا مرة واحدة فقط ولا تُحفظ.</b> انسخها أو اطبعها الآن وسلّمها لكل مستخدم بنفسك. سيُطلب من كل مستخدم تغييرها عند أول دخول. لا ترسلها في أي محادثة.</p>
+  ${done.length?`<div class="tw"><table class="kt"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>كلمة المرور</th></tr></thead><tbody>${done.map(d=>`<tr><td>${esc(d.name)}</td><td dir="ltr">${esc(d.username)}</td><td dir="ltr" style="font-family:monospace;font-weight:700">${esc(d.pw)}</td></tr>`).join('')}</tbody></table></div>`:''}
+  ${fail.length?`<p style="color:#f0a">لم يُنشأ: <br>${fail.map(esc).join('<br>')}</p>`:''}
+  <div class="row" style="margin-top:8px"><button class="pri" id="pw_c">نسخ الكل</button><button id="pw_p">طباعة</button><button id="pw_x">أغلقت وسلّمتها</button></div></div>`;
+  document.body.appendChild(o);const $o=s=>o.querySelector(s);
+  $o('#pw_c').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('✔ تم النسخ');}catch(e){toast('تعذّر النسخ، انسخ يدويًا','warn');}};
+  $o('#pw_p').onclick=()=>{const w=window.open('','_blank');if(!w)return toast('المتصفح منع نافذة الطباعة','warn');w.document.write('<html dir="rtl" lang="ar"><meta charset="utf-8"><title>بيانات الدخول</title><style>body{font:16px Tahoma,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:10px;text-align:center}.p{font-family:monospace;font-weight:700;direction:ltr}</style><h2>Jvale — بيانات الدخول</h2><p>غيّر كلمة المرور عند أول دخول ولا تشاركها مع أحد.</p><table><tr><th>الاسم</th><th>اسم المستخدم</th><th>كلمة المرور</th></tr>'+done.map(d=>'<tr><td>'+esc(d.name)+'</td><td dir="ltr">'+esc(d.username)+'</td><td class="p">'+esc(d.pw)+'</td></tr>').join('')+'</table>');w.document.close();w.focus();w.print();};
+  $o('#pw_x').onclick=async()=>{if(await ask('هل سلّمت كلمات المرور؟ لن تظهر مرة أخرى.','نعم، أغلق'))o.remove();};}
+ function viewUsers(){startListen();accListen();return `<div class="card"><h3>حسابات الدخول باسم المستخدم</h3><div id="acc">جارٍ التحميل...</div></div><div class="card"><h3>المستخدمون وطلبات الانضمام (Google)</h3><div id="usr">جارٍ التحميل...</div></div>`;}
  const readP=(box,email)=>{const o={};box.querySelectorAll('input[data-k][data-e="'+email+'"]').forEach(c=>{if(c.checked)o[c.dataset.k]=true;});return o;};
  const fix=o=>{if(o.planEdit)o.plan=true;return o;};
- function bindUsers(){startListen();draw();const box=document.getElementById('usr');if(!box||box.__b)return;box.__b=1;
+ function bindUsers(){startListen();accListen();drawAcc();draw();const box=document.getElementById('usr');if(!box||box.__b)return;box.__b=1;
   box.addEventListener('click',async ev=>{
    const pb=ev.target.closest('button[data-p]');
    if(pb){const email=pb.dataset.e,pre=PRE.find(r=>r[0]===pb.dataset.p);box.querySelectorAll('input[data-k][data-e="'+email+'"]').forEach(c=>{c.checked=!!pre[2][c.dataset.k];});
