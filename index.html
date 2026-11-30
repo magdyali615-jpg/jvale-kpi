@@ -442,7 +442,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
       const isPw=(u.providerData||[]).some(p=>p.providerId==='password');
       if(isPw){
         let ad=null;
-        try{const s0=await firebase.firestore().doc('accounts/'+u.uid).get();ad=s0.exists?s0.data():null;}
+        try{const s0=await Promise.race([firebase.firestore().doc('accounts/'+u.uid).get(),new Promise((_,rj)=>setTimeout(()=>rj({code:'resource-exhausted',timeout:true}),5000))]);ad=s0.exists?s0.data():null;}
         catch(e){
           if(e&&e.code==='resource-exhausted'){try{const sn=await window.__SNAP.fetchPages();const a0=(sn.acc||{})[u.uid];if(a0&&a0.status&&a0.status!=='approved')ad=null;else{const pv=['home','kpi','tot','dt','stops','qc','rpt','log'];if(a0&&a0.perms&&a0.perms.plan===true)pv.push('plan');ad={status:'approved',name:(a0&&a0.name)||'',perms:Object.fromEntries(pv.map(k=>[k,true]))};}window.__fallback=true;window.__fbSnap=sn;}catch(e2){overlay('البيانات غير متاحة حاليًا. حاول مرة أخرى لاحقًا.',false,{title:'Jvale',out:true});return;}}
           else{overlay('تعذّر التحقق من الحساب. حاول مرة أخرى لاحقًا.',false,{title:'Jvale — تعذّر التحقق',out:true});return;}}
@@ -2025,7 +2025,7 @@ async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status=
   try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false)CLOUD.canWrite=false;}}catch(e){}
   const pm=window.__perm||(()=>false);
   const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';CLOUD.lastErr=(e&&(e.code||e.message))||String(e);pill();try{window.__v11err&&window.__v11err(e);}catch(x){}try{const v=$('#view');if(v&&HOSTED&&!cloudReady())v.innerHTML='<div class="card"><h3>⚠ تعذّر تحميل البيانات</h3><p>السبب: <b dir="ltr">'+esc(CLOUD.lastErr)+'</b></p><p class="muted">حدّث الصفحة. لو تكررت المشكلة أرسل هذا النص لمسؤول النظام.</p></div>';}catch(x){}}};
-  setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!CLOUD.lastErr){const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}}catch(x){}},20000);
+  setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!CLOUD.lastErr){if(window.__v11fallback){window.__v11fallback();}else{const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}}}catch(x){}},5000);
   if(window.__any('home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
   if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;pill();}
 
@@ -2643,7 +2643,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v12-20261130160000';window.__BUILD=BUILD;
+ const BUILD='v13-20261130163000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
