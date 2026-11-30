@@ -359,6 +359,19 @@ if(typeof module!=='undefined') module.exports=api; else root.KPI=api;
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
+/* v11: encrypted emergency snapshot helpers (key is embedded: this hides the file from casual browsing only, it is not real secrecy) */
+window.__SNAP=(function(){const KEYB='QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VLc=';let k=null;
+ const b2u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const u2b=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);};
+ async function key(){return k||(k=await crypto.subtle.importKey('raw',b2u(KEYB),'AES-GCM',false,['encrypt','decrypt']));}
+ async function gz(u8){if(!window.CompressionStream)return null;const cs=new CompressionStream('gzip'),w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer());}
+ async function gunzip(u8){const ds=new DecompressionStream('gzip'),w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
+ async function enc(obj){let raw=new TextEncoder().encode(JSON.stringify(obj)),z=0;const g=await gz(raw);if(g){raw=g;z=1;}const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(),raw));return JSON.stringify({v:1,z:z,iv:u2b(iv),ct:u2b(ct)});}
+ async function dec(txt){const o=JSON.parse(txt);let raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b2u(o.iv)},await key(),b2u(o.ct)));if(o.z)raw=await gunzip(raw);return JSON.parse(new TextDecoder().decode(raw));}
+ async function fetchPages(){const r=await fetch('snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('snapshot '+r.status);return dec(await r.text());}
+ return {enc:enc,dec:dec,fetchPages:fetchPages,u2b:u2b,b2u:b2u};})();
+</script>
+<script>
 window.FB_CONFIG = {"apiKey":"AIzaSyDHeUOZqN8psuw3831hBEpdRzWE1q-WbEM","authDomain":"jvale-kpi.firebaseapp.com","projectId":"jvale-kpi","storageBucket":"jvale-kpi.firebasestorage.app","messagingSenderId":"29214378265","appId":"1:29214378265:web:face30fabb3967a5ff9d88"};   /* filled per project */
 window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback */
 (function(){
@@ -378,7 +391,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
       +(opt.out?'<button id="fbout" style="background:transparent;color:inherit;border:1px solid var(--line,#243040);border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer">تسجيل الخروج</button>':'')
       +'<div id="fberr" style="color:#f0a;margin-top:10px;font-size:13px"></div></div>';
     if(btn){$q('#fblogin').onclick=pwSignIn;$q('#fbg').onclick=signIn;$q('#fbsh').onclick=()=>{const p=$q('#fbp'),h=p.type==='password';p.type=h?'text':'password';$q('#fbsh').textContent=h?'إخفاء':'إظهار';};[$q('#fbu'),$q('#fbp')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')pwSignIn();});setTimeout(()=>{try{$q('#fbu').focus();}catch(e){}},50);}
-    if(opt.out) $q('#fbout').onclick=()=>{firebase.auth().signOut();};
+    if(opt.out) $q('#fbout').onclick=()=>{try{localStorage.setItem('jvale_clear_cache','1');localStorage.removeItem('jvale_cache_uid');}catch(e){}firebase.auth().signOut().then(()=>location.reload());};
   }
   function hide(){const o=document.getElementById('fbover');if(o)o.remove();}
   function err(m){const e=$q('#fberr');if(e)e.textContent=m;}
@@ -415,8 +428,14 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
     if(started)return;started=true;
     if(!window.FB_CONFIG){overlay('إعدادات Firebase غير موجودة في الصفحة.',false);return;}
     if(!firebase.apps.length)firebase.initializeApp(window.FB_CONFIG);
+    /* v10: persistent local cache (IndexedDB) so reopening resumes listeners with changes only; cleared on sign-out / user switch */
+    const fsx=firebase.firestore();let flag=false;try{flag=localStorage.getItem('jvale_clear_cache')==='1';}catch(e){}
+    const persistP=(async()=>{try{if(flag){try{await fsx.clearPersistence();}catch(e){}try{localStorage.removeItem('jvale_clear_cache');}catch(e){}}
+      await fsx.enablePersistence({synchronizeTabs:true});window.__fbCache='on';}catch(e){window.__fbCache='off:'+((e&&e.code)||e);console.warn('persistence',e&&e.code);}})();
     firebase.auth().onAuthStateChanged(async u=>{
+      await persistP;
       if(!u){overlay('هذه الصفحة تحتوي على بيانات الإنتاج. سجّل الدخول باسم المستخدم وكلمة المرور.',true);return;}
+      try{const lu=localStorage.getItem('jvale_cache_uid');if(lu&&lu!==u.uid){localStorage.setItem('jvale_clear_cache','1');localStorage.setItem('jvale_cache_uid',u.uid);location.reload();return;}localStorage.setItem('jvale_cache_uid',u.uid);}catch(e){}
       const email=String(u.email||'').toLowerCase();
       window.__fbUser={uid:u.uid,email:email,name:u.displayName||email};
       let role=null,perms={};
@@ -424,14 +443,16 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
       if(isPw){
         let ad=null;
         try{const s0=await firebase.firestore().doc('accounts/'+u.uid).get();ad=s0.exists?s0.data():null;}
-        catch(e){overlay('تعذّر التحقق من الحساب. حاول مرة أخرى لاحقًا.',false,{title:'Jvale — تعذّر التحقق',out:true});return;}
+        catch(e){
+          if(e&&e.code==='resource-exhausted'){try{const sn=await window.__SNAP.fetchPages();const a0=(sn.acc||{})[u.uid];if(a0&&a0.status&&a0.status!=='approved')ad=null;else{const pv=['home','kpi','tot','dt','stops','qc','rpt','log'];if(a0&&a0.perms&&a0.perms.plan===true)pv.push('plan');ad={status:'approved',name:(a0&&a0.name)||'',perms:Object.fromEntries(pv.map(k=>[k,true]))};}window.__fallback=true;window.__fbSnap=sn;}catch(e2){overlay('البيانات غير متاحة حاليًا. حاول مرة أخرى لاحقًا.',false,{title:'Jvale',out:true});return;}}
+          else{overlay('تعذّر التحقق من الحساب. حاول مرة أخرى لاحقًا.',false,{title:'Jvale — تعذّر التحقق',out:true});return;}}
         const aref=firebase.firestore().doc('accounts/'+u.uid);
-        const awatch=()=>{aref.onSnapshot(s2=>{const x=s2.data()||{};if(x.status!==(ad&&ad.status)||JSON.stringify(x.perms||{})!==JSON.stringify((ad&&ad.perms)||{}))location.reload();},()=>{});};
+        const awatch=()=>{if(window.__fallback)return;aref.onSnapshot(s2=>{const x=s2.data()||{};if(x.status!==(ad&&ad.status)||JSON.stringify(x.perms||{})!==JSON.stringify((ad&&ad.perms)||{}))location.reload();},()=>{});};
         if(!ad||ad.status!=='approved'){overlay('هذا الحساب غير مُفعّل أو تم إيقافه. راجع مسؤول النظام.',false,{title:'Jvale — الحساب غير مُفعّل',out:true});awatch();return;}
         const pp=ad.perms||{};
         if(!['home','kpi','tot','dt','stops','qc','rpt','log','entry','close','plan','planEdit','map','set','tg','data','bk','lock','audit'].some(k=>pp[k]===true)){overlay('تم تفعيل الحساب لكن لم تُمنح له أي صلاحية بعد. راجع مسؤول النظام.',false,{title:'Jvale — بانتظار الصلاحيات',out:true});awatch();return;}
         window.__dispName=ad.name||u.displayName||'';
-        if(ad.mustChange){const ok=await new Promise(res=>{let o=document.getElementById('fbover');if(!o){overlay('',false);o=document.getElementById('fbover');}
+        if(ad.mustChange&&!window.__fallback){const ok=await new Promise(res=>{let o=document.getElementById('fbover');if(!o){overlay('',false);o=document.getElementById('fbover');}
           o.innerHTML='<div style="background:var(--card,#141c26);color:var(--ink,#e6ecf2);border:1px solid var(--line,#243040);border-radius:14px;padding:22px 24px;width:380px;max-width:92vw;text-align:right;font:15px/1.7 system-ui"><div style="font-weight:800;font-size:18px;text-align:center;margin-bottom:6px">Jvale — تغيير كلمة المرور</div><div style="opacity:.85;margin-bottom:10px;font-size:14px">لأمان حسابك، اختر كلمة مرور جديدة قبل المتابعة (8 أحرف على الأقل).</div><input id="fbn1" type="password" placeholder="كلمة المرور الجديدة" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px;margin-bottom:8px"><input id="fbn2" type="password" placeholder="أعد كتابتها" dir="ltr" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid var(--line,#2a3a4e);background:var(--bg,#0b1118);color:var(--ink,#e6ecf2);font-size:15px"><button id="fbnok" style="margin-top:14px;width:100%;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:15px;cursor:pointer">حفظ ومتابعة</button><div id="fberr" style="color:#f0a;margin-top:10px;font-size:13px;text-align:center"></div></div>';
           const go=async()=>{const a=$q('#fbn1').value,b=$q('#fbn2').value;if(a.length<8){err('كلمة المرور أقل من 8 أحرف.');return;}if(a!==b){err('كلمتا المرور غير متطابقتين.');return;}
             try{await u.updatePassword(a);await aref.update({mustChange:false});res(true);}catch(e){err((e&&e.code==='auth/requires-recent-login')?'انتهت جلسة الدخول، سجّل الدخول من جديد.':'تعذّر تغيير كلمة المرور: '+((e&&e.message)||e));}};
@@ -475,7 +496,7 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
       return null;
     }
   };
-  window.__fbSignOut=()=>firebase.auth().signOut();
+  window.__fbSignOut=()=>{try{localStorage.setItem('jvale_clear_cache','1');localStorage.removeItem('jvale_cache_uid');}catch(e){}return firebase.auth().signOut().then(()=>location.reload());};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 </script>
@@ -2000,9 +2021,11 @@ function onPlan(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.
 function onAudit(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.audit){const dirty=CLOUD.audit!==''&&sharedAudit()!==CLOUD.audit;CLOUD.audit=j;if(!dirty&&sharedAudit()!==j){const a=JSON.parse(j);if(a)S.audit=a;changed=true;}CLOUD.audit=sharedAudit();}CLOUD.got.audit=true;afterRemote(changed);}
 function onClosed(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){CLOUD.status='loading';return;}let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.closed){const dirty=CLOUD.closed!==''&&JSON.stringify(S.closedD||{})!==CLOUD.closed;CLOUD.closed=j;if(!dirty&&JSON.stringify(S.closedD||{})!==j){S.closedD=JSON.parse(j);changed=true;}CLOUD.closed=JSON.stringify(S.closedD||{});}CLOUD.got.closed=true;afterRemote(changed);}
 async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status='nodb';pill();render();return;}CLOUD.db=db;
+  if(window.__fallback){await window.__v11fallback();return;}
   try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false)CLOUD.canWrite=false;}}catch(e){}
   const pm=window.__perm||(()=>false);
-  const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';pill();}};
+  const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';CLOUD.lastErr=(e&&(e.code||e.message))||String(e);pill();try{window.__v11err&&window.__v11err(e);}catch(x){}try{const v=$('#view');if(v&&HOSTED&&!cloudReady())v.innerHTML='<div class="card"><h3>⚠ تعذّر تحميل البيانات</h3><p>السبب: <b dir="ltr">'+esc(CLOUD.lastErr)+'</b></p><p class="muted">حدّث الصفحة. لو تكررت المشكلة أرسل هذا النص لمسؤول النظام.</p></div>';}catch(x){}}};
+  setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!CLOUD.lastErr){const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}}catch(x){}},20000);
   if(window.__any('home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
   if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;pill();}
 
@@ -2237,7 +2260,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const ORDER=['home','entry','log','close','kpi','tot','dt','stops','map','set','data','bk','lock','audit','guide'];TABS.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
  /* banners: stale backup on home, undo-import on data tab */
  const _r2=render;render=function(){_r2.apply(this,arguments);try{const v=document.getElementById('view');if(!v)return;
-  if(tab==='home'){const lb=LSg('jv_lastbk');if(lb==null||(Date.now()-lb)/864e5>7)v.insertAdjacentHTML('afterbegin',`<div class="card bnr bad"><div><b>⚠ ${lb==null?'لم تنزّل نسخة احتياطية بعد':'آخر نسخة احتياطية قبل '+ago(lb)}</b></div><button data-go2="bk" class="pri">افتح النسخ الاحتياطي</button></div>`);const l=lockedList();if(l.length)v.insertAdjacentHTML('afterbegin',`<div class="card" style="padding:10px 16px">🔒 شهور مقفولة: ${l.join('، ')}</div>`);}
+  if(tab==='home'){const lb=LSg('jv_lastbk');if(window.__fbRole==='owner'&&(lb==null||(Date.now()-lb)/864e5>7))v.insertAdjacentHTML('afterbegin',`<div class="card bnr bad"><div><b>⚠ ${lb==null?'لم تنزّل نسخة احتياطية بعد':'آخر نسخة احتياطية قبل '+ago(lb)}</b></div><button data-go2="bk" class="pri">افتح النسخ الاحتياطي</button></div>`);const l=lockedList();if(l.length)v.insertAdjacentHTML('afterbegin',`<div class="card" style="padding:10px 16px">🔒 شهور مقفولة: ${l.join('، ')}</div>`);}
   if(tab==='data'){const u=(LSg('jv_undo')||[]).findIndex(x=>/^استيراد/.test(x.label));if(u>=0){const x=LSg('jv_undo')[u];v.insertAdjacentHTML('afterbegin',`<div class="card bnr"><div>↩ آخر استيراد: ${esc(x.label)} — ${fdt(x.t)}</div><button data-un2="${u}">تراجع عن هذا الاستيراد</button></div>`);}}
   $$('[data-go2]',v).forEach(b=>b.onclick=()=>{tab=b.dataset.go2;render();});
   $$('[data-un2]',v).forEach(b=>b.onclick=async()=>{const x=(LSg('jv_undo')||[])[+b.dataset.un2];if(x&&await ask('التراجع عن: '+x.label+'؟ (يرجّع البيانات لما قبل الاستيراد)','نعم، تراجع'))doRestore(x.json,'تراجع: '+x.label);});}catch(e){console.error(e);}};
@@ -2620,7 +2643,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v9-20261130123000';window.__BUILD=BUILD;
+ const BUILD='v11-20261130150000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2691,7 +2714,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const PRN={view:'مشاهدة فقط',plan:'مشاهدة + الخطة',rec:'مسجل بيانات',all:'كل الأقسام'};
  const presetOf=p=>{p=p||{};const ks=Object.keys(p).filter(k=>p[k]).sort().join();for(const r of PRE){if(Object.keys(r[2]).sort().join()===ks)return r[0];}return '';};
  function accListen(){if(accStarted||window.__fbRole!=='owner')return;accStarted=true;
-  db().collection('accounts').onSnapshot(s=>{ACC=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(tab==='users'&&!document.querySelector('.modal'))drawAcc();},e=>{console.error('accounts',e);accStarted=false;});}
+  db().collection('accounts').onSnapshot(s=>{ACC=s.docs.map(d=>Object.assign({id:d.id},d.data()));window.__ACC=ACC;if(tab==='users'&&!document.querySelector('.modal'))drawAcc();},e=>{console.error('accounts',e);accStarted=false;});}
  function genPw(){const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',out=[],buf=new Uint8Array(1);while(out.length<12){crypto.getRandomValues(buf);if(buf[0]<A.length*4)out.push(A[buf[0]%A.length]);}return out.join('');}
  function drawAcc(){const box=document.getElementById('acc');if(!box)return;
   const rows=ACC.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
@@ -2776,6 +2799,151 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   try{if(sv){const l=document.getElementById('clist');if(l){const els=[...l.querySelectorAll('.tw')];if(els.length===sv.n)els.forEach((e,i)=>{const p=sv.s[i];if(p[0]||p[1]){e.scrollTop=p[0];e.scrollLeft=p[1];}});}window.scrollTo(sv.x,sv.y);}}catch(e){}
   return r;};
 })();
+
+/* v11: emergency snapshot on GitHub + quota indicator (owner) + reconciliation back to Firebase */
+(function(){
+const SNAP=window.__SNAP,REPO='magdyali615-jpg/jvale-kpi',SFILE='snapshot.enc.json';
+const QS={exhausted:false,reads:0,lastPush:0,lastPushHash:'',sha:null,pushing:false,err:'',pushedAt:null,fbReason:''};
+window.__QS=QS;
+const isOwner=()=>window.__fbRole==='owner';
+const tokGet=()=>{try{return localStorage.getItem('jvale_snap_tok')||'';}catch(e){return '';}};
+const hash=s=>{s=String(s==null?'':s);let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return s.length+'.'+h.toString(16);};
+const GH=(p,o)=>fetch('https://api.github.com/repos/'+REPO+'/'+p,Object.assign({headers:{Authorization:'Bearer '+tokGet(),Accept:'application/vnd.github+json'}},o||{}));
+const fmt=d=>d?new Date(d).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+
+/* ---- read counter (estimate: counts documents delivered to this page by live listeners and explicit reads) ---- */
+{const w=(name)=>{const o=eval(name);return function(snap){try{if(!(snap.metadata&&snap.metadata.fromCache))QS.reads+=name==='onRows'?snap.docChanges().length:1;}catch(e){}return o.apply(this,arguments);};};
+ onRows=w('onRows');onCfg=w('onCfg');onClosed=w('onClosed');onPlan=w('onPlan');onAudit=w('onAudit');}
+
+/* ---- build / push snapshot ---- */
+function accMap(){const m={};(window.__ACC||[]).forEach(a=>{m[a.id]={name:a.name||'',username:a.username||'',status:a.status,perms:a.perms||{}};});return (Object.keys(m).length?m:(window.__fbSnap&&window.__fbSnap.acc)||(QS.lastAcc||{}));}
+function buildPayload(){
+  const fb=!!window.__fallback,by=rowsByDay(),rows={};
+  for(const [d,arr] of by)rows['d'+d]=JSON.stringify(arr);
+  const cur={cfg:sharedCfg(),closed:JSON.stringify(S.closedD||{}),plan:sharedPlan(),audit:sharedAudit()};
+  let base,src=fb?(QS.snapData||{}):null;
+  if(fb){base=Object.assign({},src.base||{});}
+  else{base={};for(const [d,j] of CLOUD.rows)base['d'+d]=hash(j);base['cfg:main']=hash(CLOUD.cfg);base['cfg:closed']=hash(CLOUD.closed);base['cfg:plan']=hash(CLOUD.plan);base['cfg:audit']=hash(CLOUD.audit);
+    for(const [d,j] of CLOUD.rows)rows['d'+d]=j; /* confirmed Firebase copy, not unsaved edits */
+    Object.assign(cur,{cfg:CLOUD.cfg,closed:CLOUD.closed,plan:CLOUD.plan,audit:CLOUD.audit});
+    for(const k of Object.keys(rows))if(!k.startsWith('d')||!CLOUD.rows.has(+k.slice(1)))delete rows[k];}
+  const docs=Object.assign({},rows,{'cfg:main':cur.cfg,'cfg:closed':cur.closed,'cfg:plan':cur.plan,'cfg:audit':cur.audit});
+  const edits={};if(fb){const prev=src.edits||{},norm=QS.norm||{};
+    for(const k of Object.keys(docs)){const h=hash(docs[k]);if(h===(base[k]||''))continue;if(h!==norm[k]||(k in prev))edits[k]=docs[k];}
+    for(const k of Object.keys(prev))if(!(k in docs)&&!(k in edits))edits[k]=prev[k];}
+  return {v:1,ts:Date.now(),mode:fb?'emergency':'normal',rows,cfg:cur.cfg,closed:cur.closed,plan:cur.plan,audit:cur.audit,acc:accMap(),base,edits};
+}
+async function ghSha(){const r=await GH('contents/'+SFILE+'?ref=main&t='+Date.now());if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);return (await r.json()).sha;}
+async function pushPayload(p,why){
+  if(!tokGet()){QS.err='no-token';qUpdate();return false;}
+  if(QS.pushing)return false;QS.pushing=true;
+  try{const txt=await SNAP.enc(p),b64=SNAP.u2b(new TextEncoder().encode(txt));
+    for(let t=0;t<2;t++){
+      if(QS.sha===null||t>0)QS.sha=await ghSha();
+      const r=await GH('contents/'+SFILE,{method:'PUT',body:JSON.stringify(Object.assign({message:'snapshot '+(p.mode||'')+' '+new Date().toISOString().slice(0,16),content:b64,branch:'main'},QS.sha?{sha:QS.sha}:{}))});
+      if(r.ok){QS.sha=(await r.json()).content.sha;QS.lastPush=Date.now();QS.pushedAt=new Date();QS.lastPushHash=hash(txt.length+JSON.stringify(p.base).length+Object.keys(p.edits||{}).join());QS.err='';QS.lastAcc=p.acc;qUpdate();return true;}
+      if(r.status===401||r.status===403){QS.err='token';qUpdate();return false;}
+      if(r.status!==409&&r.status!==422){QS.err='http'+r.status;qUpdate();return false;}
+    }
+    QS.err='conflict';qUpdate();return false;
+  }catch(e){QS.err='net';qUpdate();return false;}finally{QS.pushing=false;}
+}
+/* automatic: after saves from the owner's session, built from data already in memory (zero reads) */
+let autoT=null;const dayKey=()=>new Date().toISOString().slice(0,10);
+function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTimeout(autoT);autoT=setTimeout(async()=>{
+  if(!cloudReady()||CLOUD.status!=='ok')return;
+  const age=Date.now()-QS.lastPush;if(age<1800000){autoT=setTimeout(()=>snapAuto(),1800000-age+1000);return;}
+  let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=8){QS.err='cap';qUpdate();return;}}catch(e){}
+  const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;
+  if(await pushPayload(p,'auto')){QS.autoSig=sig;try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}},600000);}
+{const F0=cloudFlush;cloudFlush=async function(){
+  if(window.__fallback){if(!CLOUD.canWrite)return;if(CLOUD.busy){CLOUD.again=true;return;}CLOUD.busy=true;
+    try{if(!tokGet()){toast('⚠ التعديل لن يُحفظ: ضع توكن GitHub من مؤشر Firebase أعلى الصفحة','warn');CLOUD.status='err';}else{const ok=await pushPayload(buildPayload(),'edit');CLOUD.status=ok?'ok':'err';if(ok)CLOUD.last=new Date();else toast('⚠ تعذّر حفظ التعديل في نسخة الطوارئ: '+QS.err,'warn');}}catch(e){CLOUD.status='err';}
+    CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}return;}
+  await F0.apply(this,arguments);if(CLOUD.status==='ok'&&isOwner())snapAuto();};}
+
+/* ---- emergency (fallback) mode ---- */
+function applySnap(sn){
+  S.data=[];for(const k of Object.keys(sn.rows||{})){if(k[0]!=='d')continue;const day=+k.slice(1);if(!isFinite(day))continue;try{JSON.parse(sn.rows[k]).forEach(a=>S.data.push({wc:a[0],day,prod:a[1],cyc:a[2],qty:a[3],hrs:a[4],x:a[5]||null}));}catch(e){}}
+  try{const o=JSON.parse(sn.cfg);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];}catch(e){}
+  try{S.closedD=JSON.parse(sn.closed)||{};}catch(e){}try{const p=JSON.parse(sn.plan);if(p)S.plan=p;}catch(e){}try{const a=JSON.parse(sn.audit);if(a)S.audit=a;}catch(e){}
+  CLOUD.rows=new Map();for(const k of Object.keys(sn.rows||{}))if(k[0]==='d')CLOUD.rows.set(+k.slice(1),sn.rows[k]);
+  CLOUD.cfg=sharedCfg();CLOUD.closed=JSON.stringify(S.closedD||{});CLOUD.plan=sharedPlan();CLOUD.audit=sharedAudit();
+}
+async function enterFallback(why){
+  if(QS.fb)return;QS.fb=true;window.__fallback=true;QS.fbReason=why||'';
+  let sn=window.__fbSnap;
+  try{if(!sn)sn=await SNAP.fetchPages();}catch(e){QS.fb=false;window.__fallback=false;const v=$('#view');if(v)v.innerHTML=isOwner()?'<div class="card"><h3>⚠ حصة Firebase خلصت ولا توجد نسخة طوارئ</h3><p class="muted">حاول بعد الساعة 10 صباحًا بتوقيت القاهرة (تجدد الحصة يوميًا).</p></div>':'<div class="card"><h3>البيانات غير متاحة حاليًا</h3><p class="muted">حاول مرة أخرى لاحقًا.</p></div>';return;}
+  QS.snapData=sn;QS.lastAcc=sn.acc;
+  applySnap(sn);QS.norm={};{const by=rowsByDay();for(const [d,arr] of by)QS.norm['d'+d]=hash(JSON.stringify(arr));QS.norm['cfg:main']=hash(sharedCfg());QS.norm['cfg:closed']=hash(JSON.stringify(S.closedD||{}));QS.norm['cfg:plan']=hash(sharedPlan());QS.norm['cfg:audit']=hash(sharedAudit());}
+  CLOUD.got={rows:true,cfg:true,closed:true,plan:true,audit:true};CLOUD.status='ok';CLOUD.canWrite=isOwner();CLOUD.last=new Date(sn.ts||Date.now());
+  try{window.__rebase&&window.__rebase();}catch(e){}
+  banner();try{recompute();render();pill();}catch(e){}qUpdate();
+}
+window.__v11fallback=()=>enterFallback('quota');
+window.__v11err=e=>{if(e&&e.code==='resource-exhausted'){QS.exhausted=true;qUpdate();if(!cloudReady())enterFallback('quota');}};
+function banner(){let b=document.getElementById('v11bar');if(!window.__fallback||!isOwner()){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='v11bar';b.style.cssText='position:sticky;top:0;z-index:9000;background:#b45309;color:#fff;padding:8px 14px;font:700 13px/1.6 system-ui;text-align:center';document.body.insertBefore(b,document.body.firstChild);}
+  const t=QS.snapData?fmt(QS.snapData.ts):'—';
+  b.textContent='⚠ وضع الطوارئ: حصة Firebase خلصت. العرض من نسخة احتياطية بتاريخ '+t+'. تسجيلك يُحفظ في النسخة الاحتياطية وتُزامنه لاحقًا بزر المزامنة.';}
+{const P0=pill;pill=function(){P0.apply(this,arguments);if(window.__fallback&&!isOwner()&&QS.snapData){const p=$('#savest');if(p){p.className='pill ok';p.textContent='آخر تحديث: '+fmt(QS.snapData.ts);}}};}
+
+/* ---- owner-only status indicator + panel ---- */
+function qUpdate(){if(!isOwner())return;let el=document.getElementById('qstat');
+  if(!el){const p=document.getElementById('savest');if(!p)return;el=document.createElement('span');el.id='qstat';el.className='pill';el.style.cssText='cursor:pointer;margin-inline-start:6px';el.onclick=openPanel;p.insertAdjacentElement('afterend',el);}
+  const ex=QS.exhausted||window.__fallback;
+  el.className='pill '+(ex?'warn':'ok');el.style.background=ex?'#7f1d1d':'';el.style.color=ex?'#fff':'';
+  el.textContent=ex?'🔴 حصة Firebase خلصت - وضع الطوارئ':'🟢 Firebase شغال'+(QS.reads?' · قراءات الجلسة ≈ '+QS.reads:'');
+  el.title='المتصفح لا يستطيع قراءة نسبة الحصة الحقيقية من Firebase. هذا المؤشر يرصد فقط خطأ نفاد الحصة (resource-exhausted). رقم القراءات تقدير لما وصل هذه الصفحة فقط ولا يشمل المستخدمين الآخرين. الحصة اليومية المجانية 50 ألف قراءة وتتجدد 10 صباحًا بتوقيت القاهرة.';}
+setInterval(()=>{if(isOwner())qUpdate();},3000);
+setInterval(async()=>{if(!isOwner()||!(QS.exhausted||window.__fallback)||!CLOUD.db)return;try{await CLOUD.db.doc('cfg/closed').get();QS.reads++;QS.exhausted=false;qUpdate();toast('✔ Firebase رجع يشتغل. حدّث الصفحة ثم اضغط "مزامنة" من مؤشر Firebase لو في تعديلات طوارئ.');}catch(e){}},900000);
+const ERRT={'no-token':'لا يوجد توكن GitHub: نسخة الطوارئ لا تتحدث','token':'التوكن مرفوض أو منتهي','cap':'وصلنا للحد اليومي للتحديث التلقائي (8)','conflict':'تعارض في رفع النسخة، أعد المحاولة','net':'تعذّر الاتصال بـ GitHub'};
+function openPanel(){const o=document.createElement('div');o.className='modal';const ed=QS.snapData?Object.keys(QS.snapData.edits||{}).length:0;
+  o.innerHTML='<div class="mbox" style="max-width:560px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 8px">حالة Firebase ونسخة الطوارئ</h3>'
+   +'<p>الحالة: <b>'+(QS.exhausted||window.__fallback?'🔴 الحصة خلصت - وضع الطوارئ':'🟢 شغال')+'</b></p>'
+   +'<p class="muted">قراءات هذه الجلسة (تقدير): '+QS.reads+' من حد 50 ألف يوميًا لكل المستخدمين. المتصفح لا يقرأ نسبة الحصة الفعلية.</p>'
+   +'<p>آخر تحديث لنسخة الطوارئ من هذه الجلسة: <b>'+(QS.pushedAt?fmt(QS.pushedAt):'لم يتم بعد')+'</b>'+(QS.err?' <span style="color:#f0a">('+esc(ERRT[QS.err]||QS.err)+')</span>':'')+'</p>'
+   +(window.__fallback?'<p>تعديلات طوارئ بانتظار المزامنة: <b>'+ed+'</b></p>':'')
+   +'<label style="display:block;margin:10px 0 4px">توكن GitHub (محدود لهذا الريبو فقط، Contents: Read and write). يُحفظ في هذا المتصفح فقط.</label><input id="q_tok" type="password" dir="ltr" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="'+(tokGet()?'محفوظ (اكتب توكن جديد لاستبداله)':'github_pat_...')+'">'
+   +'<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:6px"><button class="pri" id="q_save">حفظ التوكن</button><button id="q_now">تحديث النسخة الآن</button><button id="q_sync">مزامنة تعديلات الطوارئ إلى Firebase</button><button id="q_x">إغلاق</button></div><div id="q_msg" class="muted" style="margin-top:8px"></div></div>';
+  document.body.appendChild(o);const $o=s=>o.querySelector(s),msg=t=>{$o('#q_msg').textContent=t;};
+  $o('#q_x').onclick=()=>o.remove();
+  $o('#q_save').onclick=()=>{const v=$o('#q_tok').value.trim();if(!v)return msg('اكتب التوكن أولاً');try{localStorage.setItem('jvale_snap_tok',v);}catch(e){}QS.err='';msg('✔ تم حفظ التوكن في هذا المتصفح');$o('#q_tok').value='';qUpdate();};
+  $o('#q_now').onclick=async()=>{if(window.__fallback)return msg('في وضع الطوارئ النسخة بتتحدث مع كل حفظ');if(!cloudReady())return msg('البيانات لم تُحمَّل بعد');msg('جارٍ الرفع...');const ok=await pushPayload(buildPayload(),'manual');msg(ok?'✔ تم تحديث النسخة':'تعذّر: '+(ERRT[QS.err]||QS.err));};
+  $o('#q_sync').onclick=()=>{o.remove();syncFlow();};}
+/* ---- reconciliation: only touches documents edited during the emergency; shows conflicts; never overwrites silently ---- */
+async function readSnapAuth(){if(!tokGet())throw new Error('no-token');const r=await GH('contents/'+SFILE+'?ref=main&t='+Date.now());if(!r.ok)throw new Error('GitHub '+r.status);const meta=await r.json(),b=await (await GH('git/blobs/'+meta.sha)).json();QS.sha=meta.sha;return SNAP.dec(atob(b.content.replace(/\n/g,'')));}
+const docPath=k=>k[0]==='d'?'rows/'+k:'cfg/'+k.slice(4);
+const nm=k=>k[0]==='d'?('يوم '+(iso?iso(+k.slice(1)):k.slice(1))):({'cfg:main':'الإعدادات والمراكز','cfg:closed':'التصنيع على النظام','cfg:plan':'الخطة','cfg:audit':'سجل التدقيق'}[k]||k);
+const cnt=(k,j)=>{if(j==null)return 'غير موجود';try{const v=JSON.parse(j);return k[0]==='d'?v.length+' صف':(Array.isArray(v)?v.length+' عنصر':'موجود');}catch(e){return '?';}};
+async function syncFlow(){
+  if(window.__fallback||!CLOUD.db||!cloudReady()){toast('المزامنة تعمل لما Firebase يكون شغال. حدّث الصفحة بعد 10 صباحًا.','warn');return;}
+  let sn;try{sn=await readSnapAuth();}catch(e){toast('تعذّر قراءة نسخة الطوارئ: '+(e.message||e),'warn');return;}
+  const keys=Object.keys(sn.edits||{});if(!keys.length){toast('لا توجد تعديلات طوارئ للمزامنة');return;}
+  const items=[];
+  for(const k of keys){let cur=null;try{const s=await CLOUD.db.doc(docPath(k)).get();QS.reads++;cur=s.exists?(s.data()||{}).j:null;}catch(e){toast('تعذّرت القراءة من Firebase: '+((e&&e.code)||e),'warn');return;}
+    const conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]));items.push({k,mine:sn.edits[k],cur,conflict});}
+  const o=document.createElement('div');o.className='modal';
+  o.innerHTML='<div class="mbox" style="max-width:680px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">مزامنة تعديلات الطوارئ</h3><p class="muted">'+items.length+' عنصر معدّل. '+items.filter(i=>i.conflict).length+' تعارض. لن يُكتب شيء قبل تأكيدك.</p>'
+   +'<div class="tw"><table class="kt"><thead><tr><th>العنصر</th><th>نسختك (طوارئ)</th><th>نسخة Firebase الحالية</th><th>الإجراء</th></tr></thead><tbody>'
+   +items.map((i,n)=>'<tr><td>'+esc(nm(i.k))+'</td><td>'+esc(cnt(i.k,i.mine))+'</td><td>'+esc(cnt(i.k,i.cur))+'</td><td>'+(i.conflict?'<b style="color:#f0a">تعارض</b> <select data-n="'+n+'"><option value="cur">أبقِ نسخة Firebase</option><option value="mine">اكتب نسختي</option></select>':'آمن: اكتب نسختك')+'</td></tr>').join('')+'</tbody></table></div>'
+   +'<div id="s_msg" class="muted" style="margin:8px 0"></div><div class="row"><button class="pri" id="s_ok">نفّذ المزامنة</button><button id="s_x">إلغاء</button></div></div>';
+  document.body.appendChild(o);const m=t=>o.querySelector('#s_msg').textContent=t;
+  o.querySelector('#s_x').onclick=()=>o.remove();
+  o.querySelector('#s_ok').onclick=async()=>{o.querySelector('#s_ok').disabled=true;const fails=[];const rows=Object.assign({},sn.rows),base=Object.assign({},sn.base),edits=Object.assign({},sn.edits);
+    for(let n=0;n<items.length;n++){const i=items[n];const sel=o.querySelector('select[data-n="'+n+'"]');const useMine=!i.conflict||(sel&&sel.value==='mine');
+      try{if(useMine){const ref=CLOUD.db.doc(docPath(i.k));if(i.k[0]==='d'){const arr=JSON.parse(i.mine);if(!arr.length){fails.push(nm(i.k)+': يوم فارغ لا يمكن كتابته');continue;}await ref.set({day:+i.k.slice(1),n:arr.length,j:i.mine});}else await ref.set({j:i.mine});
+          rows[i.k]=i.mine;base[i.k]=hash(i.mine);delete edits[i.k];}
+        else{base[i.k]=hash(i.cur);delete edits[i.k];if(i.cur!=null)rows[i.k]=i.cur;}
+      }catch(e){fails.push(nm(i.k)+': '+((e&&e.code)||e));}}
+    m(fails.length?'تعذّر بعض العناصر: '+fails.join(' | '):'تمت المزامنة. جارٍ تحديث نسخة الطوارئ...');
+    const p=Object.assign({},sn,{ts:Date.now(),mode:'normal',rows,base,edits});await pushPayload(p,'sync');
+    if(!fails.length){toast('✔ تمت المزامنة إلى Firebase');setTimeout(()=>location.reload(),1200);}else o.querySelector('#s_ok').disabled=false;};
+}
+window.__v11=true;
+setTimeout(()=>{if(isOwner()&&tokGet())snapAuto();},15000);
+setInterval(()=>{if(isOwner()&&tokGet()&&!window.__fallback&&cloudReady()&&!QS.lastPush&&!QS.autoSig)snapAuto();},20000);
+})();
+
 render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
 })();
 </script>
