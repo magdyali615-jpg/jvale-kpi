@@ -2588,7 +2588,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v8j-20261130100100';window.__BUILD=BUILD;
+ const BUILD='v8k-20261130122000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2684,6 +2684,14 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   try{const v=document.getElementById('view');if(v&&lt===tab){const els=[...v.querySelectorAll(SEL)];sv={x:window.scrollX,y:window.scrollY,n:els.length,s:els.map(e=>[e.scrollTop,e.scrollLeft])};}}catch(e){}
   const r=R0.apply(this,arguments);
   try{lt=tab;if(sv){const v=document.getElementById('view');if(v){const els=[...v.querySelectorAll(SEL)];if(els.length===sv.n)els.forEach((e,i)=>{const p=sv.s[i];if(p[0]||p[1]){e.scrollTop=p[0];e.scrollLeft=p[1];}});}window.scrollTo(sv.x,sv.y);}}catch(e){}
+  return r;};
+})();
+/* v8k: التصنيع على النظام — keep page scroll + every table scroll (vertical and horizontal) across list redraws */
+(function(){const D0=drawClose;
+ drawClose=function(){let sv=null;
+  try{const l=document.getElementById('clist');sv={x:window.scrollX,y:window.scrollY,n:0,s:[]};if(l){const els=[...l.querySelectorAll('.tw')];sv.n=els.length;sv.s=els.map(e=>[e.scrollTop,e.scrollLeft]);}}catch(e){}
+  const r=D0.apply(this,arguments);
+  try{if(sv){const l=document.getElementById('clist');if(l){const els=[...l.querySelectorAll('.tw')];if(els.length===sv.n)els.forEach((e,i)=>{const p=sv.s[i];if(p[0]||p[1]){e.scrollTop=p[0];e.scrollLeft=p[1];}});}window.scrollTo(sv.x,sv.y);}}catch(e){}
   return r;};
 })();
 render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
