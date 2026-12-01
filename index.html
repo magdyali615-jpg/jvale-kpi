@@ -610,19 +610,20 @@ async function portalPeriodOk(){const a=iso(R.pFrom).slice(0,7),b=iso(R.pTo).sli
 const MT={method:'avg',basis:'val',col:new Set()},TGM={u:.85,p:1,a:1};
 const mtMean=a=>{a=a.filter(v=>v!=null);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null;};
 const mtSt=(v,tg)=>{if(v==null)return ['—','n'];const a=v/tg;return a>=.9?['ممتاز','g']:a>=.75?['جيد','b']:a>=.5?['مقبول','y']:['ضعيف','r'];};
-function mtCalc(method){const mt=R.monthTable(),avg=method==='avg',ach=MT.basis==='ach';
+function mtCalc(method){const mt=R.monthTable(),avg=method==='avg'||method==='dly',dly=method==='dly',ach=MT.basis==='ach';
+  const dMean=rs=>{const o={};['u','p','a'].forEach(k=>{const a=rs.map(r=>r[k]).filter(v=>v!=null);o[k]=a.length?a.reduce((s,v)=>s+v,0)/a.length:null;});return o;};
   const dl=new Map();R.log.forEach(r=>{let a=dl.get(r.dept);if(!a)dl.set(r.dept,a=[]);a.push(r);});
   const wm=new Map();R.recs.forEach(r=>{if(r.excluded||r.noKpi||!(r.plan>0))return;const k=r.dept+'\u0001'+K.norm(r.wc);let w=wm.get(k);if(!w)wm.set(k,w={wc:r.wc,dept:r.dept,rs:[]});w.rs.push(r);});
   /* department month = sum of the daily (1-decimal) numerators / sum of the daily denominators — exactly what the portal does with the daily table */
-  const depts=mt.map(m=>{const rows=dl.get(m.dept)||[],t=dbAgg(rows);
-    const wcs=[...wm.values()].filter(w=>w.dept===m.dept).map(w=>{const x=dbAgg(w.rs);return {wc:w.wc,n:w.rs.length,u:x.u,p:x.p,a:x.a};}).sort((a,b)=>a.wc.localeCompare(b.wc));
+  const depts=mt.map(m=>{const rows=dl.get(m.dept)||[],t=dly?dMean(rows):dbAgg(rows);
+    const wcs=[...wm.values()].filter(w=>w.dept===m.dept).map(w=>{const x=dly?dMean(w.rs.map(r=>({u:r.cap>0?r.qty/r.cap:null,p:r.run>0?r.ideal/r.run:null,a:r.plan>0?r.run/r.plan:null}))):dbAgg(w.rs);return {wc:w.wc,n:w.rs.length,u:x.u,p:x.p,a:x.a};}).sort((a,b)=>a.wc.localeCompare(b.wc));
     return {dept:m.dept,n:rows.filter(x=>x.plan>0).length,u:t.u,p:t.p,a:t.a,wcs};});
   const live=depts.filter(d=>d.u!=null||d.p!=null||d.a!=null);
   const mk=(use)=>{if(avg){const f=k=>{const a=depts.map(d=>d[k]==null?null:(use?d[k]/TGM[k]:d[k])).filter(v=>v!=null);return [mtMean(a),a.length];};const [u,nu]=f('u'),[p,np]=f('p'),[a,na]=f('a');return {u,p,a,nu,np,na,n:live.length};}
     const t=dbAgg(R.log);return {u:t.u,p:t.p,a:t.a,nu:live.length,np:live.length,na:live.length,n:live.length};};
   const plantV=mk(false),plant=ach&&avg?mk(true):plantV;
   return {avg,ach:ach&&avg,depts,plant,plantV,per:R.pLabel,
-    note:avg?'قيمة كل قسم = مجموع الأرقام اليومية (البسط) ÷ مجموع المقامات اليومية لأيام '+R.pWord+' — كما تُدخلها في جدول البوابة اليومي — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن، من غير ترجيح بالكمية أو الزمن).'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':''):'قيمة كل قسم وإجمالي المصنع = مجموع البسط ÷ مجموع المقام لكل '+R.pWord+' (طريقة الإكسل). مراكز العمل المعلّمة «خارج المؤشرات» غير داخلة هنا.'};}
+    note:dly?('قيمة كل قسم = متوسط النسب اليومية لأيام '+R.pWord+' (الأيام الفارغة لا تدخل) — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن).'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':'')):avg?'قيمة كل قسم = مجموع الأرقام اليومية (البسط) ÷ مجموع المقامات اليومية لأيام '+R.pWord+' — كما تُدخلها في جدول البوابة اليومي — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن، من غير ترجيح بالكمية أو الزمن).'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':''):'قيمة كل قسم وإجمالي المصنع = مجموع البسط ÷ مجموع المقام لكل '+R.pWord+' (طريقة الإكسل). مراكز العمل المعلّمة «خارج المؤشرات» غير داخلة هنا.'};}
 /* ---------- export: source workbook for uploading each department's daily table to the management portal ---------- */
 function buildPortalWb(sel,withSum){const pick=n=>!sel||sel.has(n),wantSum=withSum!==false;const per=iso(R.pFrom).slice(0,7),r1=v=>Math.round((+v||0)*10)/10,wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   const byDept=new Map(),cnt=new Map();
@@ -686,7 +687,7 @@ async function exportPortal(){if(!await portalPeriodOk())return;if(!R.validDays.
   saveXlsx(buildPortalWb(c.sel,c.sum),nm+'.xlsx');
   toast('✔ تم تنزيل '+(c.all?'كل الأقسام ('+c.sel.size+' شيت)':c.sel.size===1?'شيت القسم: '+[...c.sel][0]:c.sel.size+' أقسام'));}
 function viewMonth(){if(!R.validDays.length)return '';return `<div class="card hotc"><h3>② مؤشرات ${R.pWord} — إجمالي المصنع وكل قسم وكل مركز عمل</h3>
-  <div class="row"><label>طريقة الحساب</label><select id="mtm"><option value="avg">وفق البوابة: القسم = مجموع÷مجموع، والمصنع = متوسط الأقسام</option><option value="ratio">مجموع ÷ مجموع للمصنع كله (وفق الإكسل)</option></select><label>يُحسب متوسط الأقسام من</label><select id="mtb"><option value="val">القيم الفعلية للأقسام</option><option value="ach">نسب إنجاز الأقسام (القيمة ÷ المستهدف)</option></select><button id="mtc1" type="button">نسخ إجمالي المصنع</button><button id="mtc2" type="button">نسخ الأقسام</button><button id="mtc3" type="button">نسخ كل مراكز العمل</button><button id="mtxp" type="button" class="pri" title="اختر قسمًا أو أكثر أو كل الأقسام ثم نزّل شيتاتها">ملف الرفع للبوابة (Excel) ▾</button><button id="mtfo" type="button">طيّ الأقسام</button><button id="mtun" type="button">فتح الأقسام</button></div>
+  <div class="row"><label>طريقة الحساب</label><select id="mtm"><option value="avg">وفق البوابة: القسم = مجموع÷مجموع، والمصنع = متوسط الأقسام</option><option value="ratio">مجموع ÷ مجموع للمصنع كله (وفق الإكسل)</option><option value="dly">متوسط النسب اليومية: القسم = متوسط نسب أيامه، والمصنع = متوسط الأقسام</option></select><label>يُحسب متوسط الأقسام من</label><select id="mtb"><option value="val">القيم الفعلية للأقسام</option><option value="ach">نسب إنجاز الأقسام (القيمة ÷ المستهدف)</option></select><button id="mtc1" type="button">نسخ إجمالي المصنع</button><button id="mtc2" type="button">نسخ الأقسام</button><button id="mtc3" type="button">نسخ كل مراكز العمل</button><button id="mtxp" type="button" class="pri" title="اختر قسمًا أو أكثر أو كل الأقسام ثم نزّل شيتاتها">ملف الرفع للبوابة (Excel) ▾</button><button id="mtfo" type="button">طيّ الأقسام</button><button id="mtun" type="button">فتح الأقسام</button></div>
   <p class="muted" id="mtnote"></p><div id="mtbox"></div></div>`;}
 function drawMonth(){const box=$('#mtbox');if(!box)return;const C=mtCalc(MT.method),pc1=v=>v==null?'':(Math.round(v*1000)/10).toFixed(1);$('#mtnote').textContent=C.note;$('#mtb').disabled=!C.avg;
   const IND=[['u','استغلال الطاقة الإنتاجية للأقسام الإنتاجية',.85,'حجم الإنتاج الفعلي','الطاقة الإنتاجية القصوى'],['p','الأداء في OEE للأقسام الإنتاجية',1,'الزمن المثالي للإنتاج الفعلي (دقيقة)','زمن التشغيل الفعلي (دقيقة)'],['a','التوافر في OEE للأقسام الإنتاجية',1,'زمن التشغيل الفعلي (دقيقة)','زمن الإنتاج المخطط (دقيقة)']];
@@ -786,7 +787,7 @@ function viewDash(d){const ser=dbSeries(),i=ser.findIndex(x=>x.d===d);if(i<0)ret
   const tile=(n,l,go)=>`<div class="tile ${go?'act':''}" ${go?`data-go="${go}" tabindex="0"`:''}><b>${n}</b><span>${l}</span></div>`;
   const legend=KP3.map(([k,t,,col])=>`<span class="lgd ${DB.hide.has(k)?'off':''}" data-lg="${k}"><i style="background:${col}"></i>${t}</span>`).join('');
   const dep=R.dayTable(d).map(r=>`<div class="dcard"><div class="dn">${esc(r.dept)}</div>${KP3.map(([k,t,tg,col])=>{const v=r[k],ok=v!=null&&v>=tg-1e-9;return `<div class="mb"><span>${t}</span><span class="tr"><i style="width:${v==null?0:Math.min(v,1)*100}%;background:${ok?'var(--good)':'var(--bad)'}"></i>${tg<1?`<s class="tg" style="inset-inline-start:${tg*100}%"></s>`:''}</span><b class="${ok?'good':'bad'}">${pcs(v)}</b></div>`;}).join('')}</div>`).join('');
-  const ctl=`<div class="row dashc"><label>الحلقات تعرض</label><span class="seg"><button type="button" class="${month?'pri':''}" data-sc="month">إجمالي ${R.pWord}</button><button type="button" class="${month?'':'pri'}" data-sc="day">اليوم المختار</button></span><label>حساب المصنع</label><select id="dbm"><option value="avg">متوسط الأقسام (وفق البوابة)</option><option value="ratio">مجموع ÷ مجموع للمصنع كله</option></select></div>`;
+  const ctl=`<div class="row dashc"><label>الحلقات تعرض</label><span class="seg"><button type="button" class="${month?'pri':''}" data-sc="month">إجمالي ${R.pWord}</button><button type="button" class="${month?'':'pri'}" data-sc="day">اليوم المختار</button></span><label>حساب المصنع</label><select id="dbm"><option value="avg">متوسط الأقسام (وفق البوابة)</option><option value="ratio">مجموع ÷ مجموع للمصنع كله</option><option value="dly">متوسط النسب اليومية (الأقسام ثم المصنع)</option></select></div>`;
   return ctl+`<div class="dash">${KP3.map(ring).join('')}</div>
    <div class="trk-sum">${tile(day.length,'ماكينة محسوبة اليوم')}${tile(au,'احتُسبت متوقفة تلقائيًا')}${tile(d2(stopH),'ساعات التوقف اليوم — افتح التفاصيل','dt')}${tile(nrow,'صف مسجّل اليوم — افتح الإدخال','entry')}</div>
    <div class="card"><h3>اتجاه المؤشرات خلال ${R.pWord} <span class="muted">— مرّر للتفاصيل، واضغط على أي يوم لاختياره</span></h3><div class="row">${legend}</div><div class="chart" id="trendw"><div id="trend"></div><div class="tip" id="tip" hidden></div></div></div>
@@ -1716,14 +1717,14 @@ function xlsxBlob(sheets){const enc=new TextEncoder(),X=s=>String(s).replace(/&/
     let x=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${col(mc)}${mr}"/><sheetViews><sheetView ${sh.rtl?'rightToLeft="1" ':''}workbookViewId="0">${sh.freeze?`<pane ySplit="${sh.freeze}" topLeftCell="A${sh.freeze+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>`;
     x+=`<cols>${(sh.widths||[]).map((w,j)=>`<col min="${j+1}" max="${j+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>`;
     for(const r of [...rows.keys()].sort((a,b)=>a-b)){x+=`<row r="${r}"${sh.heights&&sh.heights[r]?` ht="${sh.heights[r]}" customHeight="1"`:''}>`;for(const [cc,c] of rows.get(r).sort((a,b)=>a[0]-b[0])){const ref=col(cc)+r,s=XST.indexOf(c.s||'txt');
-      if(c.v==null||c.v==='')x+=`<c r="${ref}" s="${s}"/>`;else if(typeof c.v==='number')x+=`<c r="${ref}" s="${s}"><v>${c.v}</v></c>`;else x+=`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(c.v)}</t></is></c>`;}x+='</row>';}
-    x+='</sheetData>'+(sh.filter?`<autoFilter ref="${sh.filter}"/>`:'')+((sh.merges||[]).length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:'')+'<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+      if(c.f)x+=`<c r="${ref}" s="${s}"${typeof c.v==='string'?' t="str"':''}><f>${X(c.f)}</f>${c.v==null||c.v===''?'':'<v>'+X(c.v)+'</v>'}</c>`;else if(c.v==null||c.v==='')x+=`<c r="${ref}" s="${s}"/>`;else if(typeof c.v==='number')x+=`<c r="${ref}" s="${s}"><v>${c.v}</v></c>`;else x+=`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(c.v)}</t></is></c>`;}x+='</row>';}
+    x+='</sheetData>'+(sh.filter?`<autoFilter ref="${sh.filter}"/>`:'')+((sh.merges||[]).length?`<mergeCells count="${sh.merges.length}">${sh.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:'')+((sh.dv||[]).length?`<dataValidations count="${sh.dv.length}">${sh.dv.map(d=>`<dataValidation type="list" allowBlank="0" showErrorMessage="1" sqref="${d.ref}"><formula1>"${X(d.list)}"</formula1></dataValidation>`).join('')}</dataValidations>`:'')+'<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
     files.push({name:`xl/worksheets/sheet${n}.xml`,data:enc.encode(x)});});
   ct.push('</Types>');rels+=`<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
   return zipStore([{name:'[Content_Types].xml',data:enc.encode(ct.join(''))},{name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')},
-    {name:'xl/workbook.xml',data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbs}</sheets></workbook>`)},{name:'xl/_rels/workbook.xml.rels',data:enc.encode(rels)},{name:'xl/styles.xml',data:enc.encode(styles)}].concat(files));}
+    {name:'xl/workbook.xml',data:enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${wbs}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`)},{name:'xl/_rels/workbook.xml.rels',data:enc.encode(rels)},{name:'xl/styles.xml',data:enc.encode(styles)}].concat(files));}
 function Sh(name,o){this.name=name;Object.assign(this,{cells:{},merges:[],widths:[],heights:{}},o||{});}
-Sh.prototype.set=function(r,c,v,s){this.cells[r+','+c]={v,s};return this;};
+Sh.prototype.set=function(r,c,v,s,f){this.cells[r+','+c]={v,s,f};return this;};
 Sh.prototype.merge=function(a,b,c,d,v,s){const colL=n=>{let t='';while(n){const q=(n-1)%26;t=String.fromCharCode(65+q)+t;n=(n-q-1)/26;}return t;};this.merges.push(`${colL(b)}${a}:${colL(d)}${c}`);for(let r=a;r<=c;r++)for(let k=b;k<=d;k++)this.set(r,k,(r===a&&k===b)?v:'',s);return this;};
 function kpiBlock(sh,r0,title,rows){sh.merge(r0,1,r0,10,title,'bold');sh.merge(r0+1,1,r0+2,1,'القسم','hdr');[['استغلال الطاقة الإنتاجية (الهدف 85%)',2],['الأداء في OEE (الهدف 100%)',5],['التوافر في OEE (الهدف 100%)',8]].forEach(([t,c])=>sh.merge(r0+1,c,r0+1,c+2,t,'hdr'));
   const sub=['حجم الإنتاج الفعلي (كمية)','الطاقة القصوى (كمية)','%','الزمن المثالي للإنتاج الفعلي (دقيقة)','زمن التشغيل الفعلي (دقيقة)','%','زمن التشغيل الفعلي (دقيقة)','زمن الإنتاج المخطط (دقيقة)','%'];sub.forEach((t,i)=>sh.set(r0+2,2+i,t,'sub'));sh.heights[r0+2]=48;
@@ -1915,22 +1916,29 @@ sheets.push(W);
         return a;
       },{qty:0,cap:0,ideal:0,run:0,plan:0,days:0});
       const pct=(n,d)=>d>0?n/d:null;
-      const M=new Sh('ملخص الشهر',{rtl:true,widths:[34,22,22,18],freeze:4});
+      const M=new Sh('ملخص الشهر',{rtl:true,widths:[40,22,22,18,22,30],freeze:5,dv:[{ref:'B3',list:'مجموع ÷ مجموع,متوسط النسب اليومية'}]});
+      const DS="'"+D.name+"'!",last=Math.max(6,5+daily.length),AVG='متوسط النسب اليومية';
+      const mean=k=>{const a=daily.map(x=>x[k]).filter(v=>v!=null&&v!=='');return a.length?a.reduce((s,v)=>s+v,0)/a.length:null;};
       M.set(1,1,'ملخص مؤشرات الشهر — '+dept,'title');
-      M.set(2,1,stamp+' — طريقة الحساب: مجموع البسط ÷ مجموع المقام للأيام المحسوبة','note');
-      M.set(3,1,'عدد الأيام المحسوبة','bold').set(3,2,totals.days,'inNum');
-      ['المؤشر','البسط (مجموع الشهر)','المقام (مجموع الشهر)','نتيجة الشهر'].forEach((v,i)=>M.set(5,1+i,v,'hdr'));
+      M.merge(2,1,2,6,'اختر طريقة العرض من الخلية B3 — المعادلات حية على شيت المؤشرات اليومية','note');M.heights[5]=34;M.heights[12]=34;M.heights[13]=34;
+      M.set(3,1,'طريقة عرض النتيجة (اختر من القائمة)','bold').set(3,2,'مجموع ÷ مجموع','inNum');
+      M.set(4,1,'عدد الأيام المحسوبة','bold').set(4,2,totals.days,'inNum',"SUM("+DS+"K6:K"+last+")");
+      ['المؤشر','البسط (مجموع الشهر)','المقام (مجموع الشهر)','مجموع ÷ مجموع','متوسط النسب اليومية','النتيجة المعروضة (حسب الاختيار)'].forEach((v,i)=>M.set(5,1+i,v,'hdr'));
       const metrics=[
-        ['استغلال الطاقة الإنتاجية',totals.qty,totals.cap,pct(totals.qty,totals.cap)],
-        ['الأداء في OEE',totals.ideal,totals.run,pct(totals.ideal,totals.run)],
-        ['التوافر في OEE',totals.run,totals.plan,pct(totals.run,totals.plan)]
+        ['استغلال الطاقة الإنتاجية',totals.qty,totals.cap,pct(totals.qty,totals.cap),'B','C','D','u'],
+        ['الأداء في OEE',totals.ideal,totals.run,pct(totals.ideal,totals.run),'E','F','G','p'],
+        ['التوافر في OEE',totals.run,totals.plan,pct(totals.run,totals.plan),'H','I','J','a']
       ];
-      metrics.forEach((x,i)=>{const rr=6+i;M.set(rr,1,x[0],'bold').set(rr,2,x[1],'num1').set(rr,3,x[2],'num1').set(rr,4,x[3]==null?'':x[3],'pct');});
+      metrics.forEach((x,i)=>{const rr=6+i,av=mean(x[7]);
+        M.set(rr,1,x[0],'bold');
+        M.set(rr,2,x[1],'num1',"SUM("+DS+x[4]+"6:"+x[4]+last+")");
+        M.set(rr,3,x[2],'num1',"SUM("+DS+x[5]+"6:"+x[5]+last+")");
+        M.set(rr,4,x[3]==null?'':x[3],'pct','IF(C'+rr+'>0,B'+rr+'/C'+rr+',"")');
+        M.set(rr,5,av==null?'':av,'pct','IFERROR(AVERAGE('+DS+x[6]+'6:'+x[6]+last+'),"")');
+        M.set(rr,6,x[3]==null?'':x[3],'pct','IF($B$3="'+AVG+'",E'+rr+',D'+rr+')');});
       M.set(11,1,'معادلات الحساب','hdr');
-      M.merge(12,1,12,4,'استغلال الطاقة = مجموع الإنتاج الفعلي ÷ مجموع الطاقة القصوى','note');
-      M.merge(13,1,13,4,'الأداء = مجموع الزمن المثالي للإنتاج الفعلي ÷ مجموع زمن التشغيل الفعلي','note');
-      M.merge(14,1,14,4,'التوافر = مجموع زمن التشغيل الفعلي ÷ مجموع زمن الإنتاج المخطط','note');
-      M.merge(15,1,15,4,'النسب الشهرية محسوبة من إجمالي البسط وإجمالي المقام، وليست متوسط النسب اليومية.','note');
+      M.merge(12,1,12,6,'مجموع ÷ مجموع: استغلال الطاقة = مجموع الإنتاج الفعلي ÷ مجموع الطاقة القصوى، الأداء = مجموع الزمن المثالي ÷ مجموع زمن التشغيل، التوافر = مجموع زمن التشغيل ÷ مجموع الزمن المخطط.','note');
+      M.merge(13,1,13,6,'متوسط النسب اليومية: متوسط خانات النسبة (%) اليومية في شيت المؤشرات اليومية لكل مؤشر، والأيام الفارغة لا تدخل في المتوسط.','note');
       sheets.push(M);
     }
   }
@@ -2677,7 +2685,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v22-20261201105952';window.__BUILD=BUILD;
+ const BUILD='v23-20261201150000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
