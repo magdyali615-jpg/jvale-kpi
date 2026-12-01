@@ -2055,7 +2055,7 @@ setTimeout(async()=>{try{
       const s4=await CLOUD.db.doc('cfg/audit').get({source:'server'});if(s4.exists)onAudit(_fd((s4.data()||{}).j));else CLOUD.got.audit=true;
       const q=await CLOUD.db.collection('rows').get({source:'server'});const ds=(q&&q.docs)||[];
       if(ds.length)onRows(_fq(ds.map(d=>({id:d.id,data:()=>d.data()}))));else CLOUD.got.rows=true;
-      CLOUD.serverGot=true;afterRemote(false);
+      CLOUD.serverGot=true;afterRemote(false);try{pill();}catch(e){}
     }catch(e){
       if(e&&e.code==='resource-exhausted'){if(window.__v11fallback)window.__v11fallback();}
       else{try{if(window.__QS)window.__QS.directErr=(e&&(e.code||e.message))||'err';}catch(x){}}
