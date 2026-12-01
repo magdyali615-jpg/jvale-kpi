@@ -1729,9 +1729,9 @@ Sh.prototype.merge=function(a,b,c,d,v,s){const colL=n=>{let t='';while(n){const 
 function kpiBlock(sh,r0,title,rows){sh.merge(r0,1,r0,10,title,'bold');sh.merge(r0+1,1,r0+2,1,'القسم','hdr');[['استغلال الطاقة الإنتاجية (الهدف 85%)',2],['الأداء في OEE (الهدف 100%)',5],['التوافر في OEE (الهدف 100%)',8]].forEach(([t,c])=>sh.merge(r0+1,c,r0+1,c+2,t,'hdr'));
   const sub=['حجم الإنتاج الفعلي (كمية)','الطاقة القصوى (كمية)','%','الزمن المثالي للإنتاج الفعلي (دقيقة)','زمن التشغيل الفعلي (دقيقة)','%','زمن التشغيل الفعلي (دقيقة)','زمن الإنتاج المخطط (دقيقة)','%'];sub.forEach((t,i)=>sh.set(r0+2,2+i,t,'sub'));sh.heights[r0+2]=48;
   rows.forEach((x,i)=>{const r=r0+3+i;sh.set(r,1,x.dept,'bold');[['qty','num1'],['cap','num1'],['u','pct'],['ideal','num1'],['run','num1'],['p','pct'],['run2','num1'],['plan','num1'],['a','pct']].forEach(([k,s],j)=>sh.set(r,2+j,x[k]==null?'':x[k],s));});return r0+3+rows.length;}
-function buildReport(selectedDepts=null,pf=null,pt=null){const Rs=R;
-  try{if(pf!=null&&pt!=null)R=K.compute(Object.assign({},S,{settings:Object.assign({},S.settings,{kpiFrom:pf,kpiTo:pt})}));return buildReportIn(selectedDepts);}finally{R=Rs;}}
-function buildReportIn(selectedDepts=null){const d=R.validDays.includes(S.settings.selDay)?S.settings.selDay:(R.validDays.length?R.validDays[R.validDays.length-1]:null),sheets=[],stamp='مولّد من برنامج Jvale — قسم الإنتاج';
+function buildReport(selectedDepts=null,pf=null,pt=null,combined=false){const Rs=R;
+  try{if(pf!=null&&pt!=null)R=K.compute(Object.assign({},S,{settings:Object.assign({},S.settings,{kpiFrom:pf,kpiTo:pt})}));return buildReportIn(selectedDepts,combined);}finally{R=Rs;}}
+function buildReportIn(selectedDepts=null,combined=false){const d=R.validDays.includes(S.settings.selDay)?S.settings.selDay:(R.validDays.length?R.validDays[R.validDays.length-1]:null),sheets=[],stamp='مولّد من برنامج Jvale — قسم الإنتاج';
   const E=new Sh('KPI Entry',{rtl:true,widths:[30,17,17,13,17,17,13,17,17,13]});E.set(1,1,'إدخال مؤشرات OEE على بوابة KPI — الأرقام جاهزة للنسخ','title');E.set(2,1,stamp,'note');
   E.set(3,1,'اليوم المطلوب إدخاله','bold').set(3,2,d,'inDate');E.set(4,1,'أول يوم في الفترة','bold').set(4,2,R.pFrom,'inDate');E.set(5,1,'آخر يوم عليه بيانات في الشيت','bold').set(5,2,R.validDays.length?R.validDays[R.validDays.length-1]:'','date');E.set(6,1,'دقائق الوردية المخططة','bold').set(6,2,S.settings.shift,'inNum');
   let r=kpiBlock(E,8,'① بيانات اليوم المختار (انسخها في جدول الإدخال اليومي للمؤشر)',d==null?[]:R.dayTable(d));kpiBlock(E,r+1,'② تراكمي الشهر (القيمة الشهرية = مجموع البسط ÷ مجموع المقام، وليست متوسط النسب)',R.monthTable());sheets.push(E);
@@ -1791,7 +1791,7 @@ const W=new Sh(sheetName,{
 });
 
 const explanation='توضيح حساب الطاقة القصوى: الطاقة القصوى هي أقصى كمية يمكن إنتاجها خلال الوقت المخطط. المعادلة: الطاقة القصوى = (الوقت المخطط بالدقائق × 60) ÷ زمن الدورة المستخدم بالثواني/قطعة. مثال: إذا كان الوقت المخطط 480 دقيقة وزمن الدورة 30 ثانية، فإن الطاقة القصوى = 960 قطعة.';
-W.merge(1,1,1,13,explanation,'note');
+W.__d=dept;W.merge(1,1,1,13,explanation,'note');
 W.heights[1]=38;
 
 const headers=[
@@ -1888,7 +1888,8 @@ sheets.push(W);
   if(Array.isArray(selectedDepts)){
     for(const dept of selectedDepts){
       const daily=R.log.filter(x=>x.dept===dept);
-      const D=new Sh('المؤشرات اليومية',{rtl:true,widths:[14,22,16,16,13,17,17,13,17,17,13],freeze:5});
+      const cnames=new Set(sheets.map(x=>x.name)),cn=(p)=>{const b=String(dept).replace(/^قسم\s+/,'').replace(/[\\\/?*\[\]:']/g,' ').trim();let s=(p+' '+b).slice(0,31),n=2;while(cnames.has(s))s=((p+' '+b).slice(0,27)+' '+n++).slice(0,31);cnames.add(s);return s;};
+      const D=new Sh(combined?cn('يومي'):'المؤشرات اليومية',{rtl:true,widths:[14,22,16,16,13,17,17,13,17,17,13],freeze:5});
       D.set(1,1,'المؤشرات اليومية — '+dept,'title');
       D.set(2,1,stamp+' — مكونات الحساب اليومي','note');
       D.set(3,1,'عدد الأيام المعروضة','bold').set(3,2,daily.length,'inNum');
@@ -1908,7 +1909,7 @@ sheets.push(W);
         D.set(rr,11,x.plan>0?1:0,'num2');
       });
       D.filter=`A5:K${5+daily.length}`;
-      sheets.push(D);
+      D.__d=dept;sheets.push(D);
 
       const totals=daily.reduce((a,x)=>{
         a.qty+=+x.qty||0; a.cap+=+x.cap||0; a.ideal+=+x.ideal||0;
@@ -1916,7 +1917,7 @@ sheets.push(W);
         return a;
       },{qty:0,cap:0,ideal:0,run:0,plan:0,days:0});
       const pct=(n,d)=>d>0?n/d:null;
-      const M=new Sh('ملخص الشهر',{rtl:true,widths:[40,22,22,18,22,30],freeze:5,dv:[{ref:'B3',list:'مجموع ÷ مجموع,متوسط النسب اليومية'}]});
+      const M=new Sh(combined?cn('ملخص'):'ملخص الشهر',{rtl:true,widths:[40,22,22,18,22,30],freeze:5,dv:[{ref:'B3',list:'مجموع ÷ مجموع,متوسط النسب اليومية'}]});
       const DS="'"+D.name+"'!",last=Math.max(6,5+daily.length),AVG='متوسط النسب اليومية';
       const mean=k=>{const a=daily.map(x=>x[k]).filter(v=>v!=null&&v!=='');return a.length?a.reduce((s,v)=>s+v,0)/a.length:null;};
       M.set(1,1,'ملخص مؤشرات الشهر — '+dept,'title');
@@ -1938,11 +1939,12 @@ sheets.push(W);
         M.set(rr,6,x[3]==null?'':x[3],'pct','IF($B$3="'+AVG+'",E'+rr+',D'+rr+')');});
       M.set(11,1,'معادلات الحساب','hdr');
       M.merge(12,1,12,6,'مجموع ÷ مجموع: استغلال الطاقة = مجموع الإنتاج الفعلي ÷ مجموع الطاقة القصوى، الأداء = مجموع الزمن المثالي ÷ مجموع زمن التشغيل، التوافر = مجموع زمن التشغيل ÷ مجموع الزمن المخطط.','note');
-      M.merge(13,1,13,6,'متوسط النسب اليومية: متوسط خانات النسبة (%) اليومية في شيت المؤشرات اليومية لكل مؤشر، والأيام الفارغة لا تدخل في المتوسط.','note');
+      M.__d=dept;M.merge(13,1,13,6,'متوسط النسب اليومية: متوسط خانات النسبة (%) اليومية في شيت المؤشرات اليومية لكل مؤشر، والأيام الفارغة لا تدخل في المتوسط.','note');
       sheets.push(M);
     }
   }
   // عند تحديد قسم/أقسام من النافذة، يكون الملف مخصصًا للقسم ومؤشراته فقط.
+  if(Array.isArray(selectedDepts)&&combined){const base=sheets.slice(5),out=[];for(const dp of selectedDepts)base.filter(x=>x.__d===dp).sort((a,b)=>(a.__d===dp&&!/^(يومي|ملخص)/.test(a.name)?0:1)-(b.__d===dp&&!/^(يومي|ملخص)/.test(b.name)?0:1)).forEach(x=>out.push(x));return out;}
   return Array.isArray(selectedDepts)?sheets.slice(5):sheets;}
 function xpMonth(k){const n=new Date(),a=Math.round(Date.UTC(n.getFullYear(),n.getMonth()+k,1)/86400000)+25569;return [a,K.eomonth(a)];}
 function pickReportDepts(list){return new Promise(resolve=>{
@@ -1955,22 +1957,23 @@ function pickReportDepts(list){return new Promise(resolve=>{
     <p class="muted" style="margin:0 0 6px">فترة التقرير مستقلة عن فلتر مؤشرات الأداء.</p>
     <label class="pxrow pxall"><input type="checkbox" data-all> <b>كل الأقسام</b> <span class="muted">(${list.length} ملفات — ملف مستقل لكل قسم)</span></label>
     <div class="pxlist">${list.map((n,i)=>`<label class="pxrow"><input type="checkbox" data-d="${i}"> ${esc(n)}</label>`).join('')}</div>
+    <label class="pxrow"><input type="checkbox" data-comb> <b>ملف واحد مجمّع</b> <span class="muted">(شيتات كل الأقسام المختارة في ملف واحد بدل ملف لكل قسم)</span></label>
     <div class="row"><button class="pri" data-ok type="button">تصدير</button><button data-no type="button">إلغاء</button></div>
   </div>`;
-  const boxes=$$('[data-d]',o),all=$('[data-all]',o),ok=$('[data-ok]',o);
+  const boxes=$$('[data-d]',o),all=$('[data-all]',o),ok=$('[data-ok]',o),comb=$('[data-comb]',o);
   const xpv=()=>{const f=isoToSer($('#xpf',o).value),t=isoToSer($('#xpt',o).value);return (f&&t&&f<=t)?[f,t]:null;};
   const sync=()=>{const n=boxes.filter(b=>b.checked).length,p=xpv();$('#xpn',o).textContent=p?((p[1]-p[0]+1)+' يوم'):'⚠ تاريخ غير صحيح';all.checked=n>0&&n===boxes.length;all.indeterminate=n>0&&n<boxes.length;ok.disabled=!n||!p;
-    ok.textContent=!n?'اختر قسمًا':n===boxes.length?'تنزيل ملفات كل الأقسام ('+n+' ملفات)':n===1?'تنزيل شيت القسم المختار':'تنزيل '+n+' ملفات منفصلة';};
+    ok.textContent=n&&comb.checked?('تنزيل ملف واحد مجمّع ('+n+(n===1?' قسم':' أقسام')+')'):!n?'اختر قسمًا':n===boxes.length?'تنزيل ملفات كل الأقسام ('+n+' ملفات)':n===1?'تنزيل شيت القسم المختار':'تنزيل '+n+' ملفات منفصلة';};
   const done=v=>{document.removeEventListener('keydown',kd);o.remove();resolve(v);};
   const kd=e=>{if(e.key==='Escape')done(null);};
   all.onchange=()=>{boxes.forEach(b=>b.checked=all.checked);sync();};
   boxes.forEach(b=>b.onchange=sync);
-  $('#xpf',o).onchange=$('#xpt',o).onchange=sync;
+  $('#xpf',o).onchange=$('#xpt',o).onchange=sync;comb.onchange=sync;
   $$('[data-xp]',o).forEach(b=>b.onclick=()=>{let p;if(b.dataset.xp==='cur')p=xpMonth(0);else if(b.dataset.xp==='prev')p=xpMonth(-1);else{const ds=S.data.map(r=>r.day).filter(x=>x!=null);p=ds.length?[Math.min(...ds),Math.max(...ds)]:xpMonth(0);}$('#xpf',o).value=iso(p[0]);$('#xpt',o).value=iso(p[1]);sync();});
   document.addEventListener('keydown',kd);
   o.onclick=e=>{if(e.target===o)done(null);};
   $('[data-no]',o).onclick=()=>done(null);
-  ok.onclick=()=>{const p=xpv();if(!p)return;done({sel:boxes.filter(b=>b.checked).map(b=>list[+b.dataset.d]),from:p[0],to:p[1]});};
+  ok.onclick=()=>{const p=xpv();if(!p)return;done({sel:boxes.filter(b=>b.checked).map(b=>list[+b.dataset.d]),from:p[0],to:p[1],combined:comb.checked});};
   document.body.appendChild(o);sync();if(boxes[0])boxes[0].focus();
 });}
 async function exportReport(){
@@ -1980,6 +1983,7 @@ async function exportReport(){
   const pk=await pickReportDepts(list);if(!pk||!pk.sel.length)return;const selected=pk.sel;
   if(!S.data.some(r=>r.day>=pk.from&&r.day<=pk.to&&!(r.x&&r.x.draft)))return toast('لا توجد بيانات في الفترة المختارة ('+iso(pk.from)+' → '+iso(pk.to)+')','warn');
   // كل قسم يُصدَّر في ملف Excel مستقل، حتى عند اختيار كل الأقسام.
+  if(pk.combined){const nm='Jvale_KPI_'+(selected.length===list.length?'كل_الأقسام':selected.length+'_أقسام')+'_'+iso(pk.from)+'_to_'+iso(pk.to)+'.xlsx';await saveFile(nm,xlsxBlob(buildReport(selected,pk.from,pk.to,true)));toast('✔ تم تجهيز ملف واحد مجمّع — '+selected.length+' قسم');return;}
   for(const dept of selected){
     const safe=String(dept).replace(/[\\\\/:*?"<>|]/g,'').trim()||'Department';
     const name='Jvale_KPI_'+safe+'_'+iso(pk.from)+'_to_'+iso(pk.to)+'.xlsx';
@@ -2685,7 +2689,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v23-20261201150000';window.__BUILD=BUILD;
+ const BUILD='v24-20261201153900';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
