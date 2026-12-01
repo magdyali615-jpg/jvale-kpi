@@ -535,8 +535,7 @@ function recompute(){R=K.compute(S);if(!R.validDays.includes(S.settings.selDay))
 function toast(msg,type){const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;const box=$('#toasts');while(box.children.length>=3)box.firstChild.remove();box.appendChild(t);setTimeout(()=>t.remove(),type==='warn'?6000:3500);}
 function ask(msg,ok){return new Promise(res=>{const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="mbox"><p>${esc(msg).replace(/\n/g,'<br>')}</p><div class="row"><button class="pri" data-ok>${ok||'سليم'}</button><button data-no>إلغاء</button></div></div>`;document.body.appendChild(o);const done=v=>{o.remove();res(v);};o.querySelector('[data-ok]').onclick=()=>done(true);o.querySelector('[data-no]').onclick=()=>done(false);o.querySelector('[data-ok]').focus();});}
 function askText(msg,def){return new Promise(res=>{const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="mbox"><p>${esc(msg)}</p><input style="width:100%" value="${esc(def||'')}"><div class="row"><button class="pri" data-ok>سليم</button><button data-no>إلغاء</button></div></div>`;document.body.appendChild(o);const i=o.querySelector('input');const done=v=>{o.remove();res(v);};o.querySelector('[data-ok]').onclick=()=>done(i.value);o.querySelector('[data-no]').onclick=()=>done(null);i.onkeydown=e=>{if(e.key==='Enter')done(i.value);};i.focus();i.select();});}
-async function saveFile(name,data){if(HOSTED){const d=await claude.use('downloads');if(!d){toast('تنزيل الملفات غير متاح في هذا العرض','warn');return;}try{await d.save({filename:name,data});}catch(e){if(!e||e.code!=='declined')toast('تعذر حفظ الملف: '+((e&&e.message)||e),'warn');}return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click();}
+async function saveFile(name,data){try{const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},4000);}catch(e){toast('تعذر حفظ الملف: '+((e&&e.message)||e),'warn');}}
 function saveXlsx(wb,name){const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});return saveFile(name,new Blob([out],{type:'application/octet-stream'}));}
 function copy(text,label){const done=()=>toast('✔ تم نسخ'+(label?': '+label:'')+' — الصقه في Excel أو البوابة');
   if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(done,()=>fb());}else fb();
@@ -2678,7 +2677,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v21-20261201112659';window.__BUILD=BUILD;
+ const BUILD='v22-20261201105952';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
