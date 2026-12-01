@@ -3027,7 +3027,8 @@ async function syncFlow(){
   const keys=Object.keys(sn.edits||{});if(!keys.length){toast('لا توجد تعديلات طوارئ للمزامنة');return;}
   const items=[];
   for(const k of keys){let cur=null;try{const s=await CLOUD.db.doc(docPath(k)).get();QS.reads++;cur=s.exists?(s.data()||{}).j:null;}catch(e){toast('تعذّرت القراءة من Firebase: '+((e&&e.code)||e),'warn');return;}
-    const conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]));items.push({k,mine:sn.edits[k],cur,conflict});}
+    const synced=sn.synced||{};
+    const conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]))&&hash(cur)!==(synced[k]||'');items.push({k,mine:sn.edits[k],cur,conflict});}
   const o=document.createElement('div');o.className='modal';
   o.innerHTML='<div class="mbox" style="max-width:680px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 6px">مزامنة تعديلات الطوارئ</h3><p class="muted">'+items.length+' عنصر معدّل. '+items.filter(i=>i.conflict).length+' تعارض. لن يُكتب شيء قبل تأكيدك.</p>'
    +'<div class="tw"><table class="kt"><thead><tr><th>العنصر</th><th>نسختك (طوارئ)</th><th>نسخة Firebase الحالية</th><th>الإجراء</th></tr></thead><tbody>'
@@ -3038,7 +3039,7 @@ async function syncFlow(){
   o.querySelector('#s_ok').onclick=async()=>{o.querySelector('#s_ok').disabled=true;const fails=[];const rows=Object.assign({},sn.rows),base=Object.assign({},sn.base),edits=Object.assign({},sn.edits);
     for(let n=0;n<items.length;n++){const i=items[n];const sel=o.querySelector('select[data-n="'+n+'"]');const useMine=!i.conflict||(sel&&sel.value==='mine');
       try{if(useMine){const ref=CLOUD.db.doc(docPath(i.k));if(i.k[0]==='d'){const arr=JSON.parse(i.mine);if(!arr.length){fails.push(nm(i.k)+': يوم فارغ لا يمكن كتابته');continue;}await ref.set({day:+i.k.slice(1),n:arr.length,j:i.mine});}else await ref.set({j:i.mine});
-          rows[i.k]=i.mine;base[i.k]=hash(i.mine);delete edits[i.k];}
+          rows[i.k]=i.mine;base[i.k]=hash(i.mine);sn.synced=Object.assign({},sn.synced);sn.synced[i.k]=hash(i.mine);delete edits[i.k];}
         else{base[i.k]=hash(i.cur);delete edits[i.k];if(i.cur!=null)rows[i.k]=i.cur;}
       }catch(e){fails.push(nm(i.k)+': '+((e&&e.code)||e));}}
     m(fails.length?'تعذّر بعض العناصر: '+fails.join(' | '):'تمت المزامنة. جارٍ تحديث نسخة الطوارئ...');
@@ -3059,15 +3060,17 @@ async function autoSync(){
     let cur=null;
     try{const s=await CLOUD.db.doc(docPath(k)).get({source:'server'});QS.reads++;cur=s.exists?(s.data()||{}).j:null;}
     catch(e){fails.push(nm(k)+': '+((e&&e.code)||e));continue;}
-    let conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]));
+    const synced=sn.synced||{};
+    if(hash(cur)===hash(sn.edits[k])){sn.rows[k]=sn.edits[k];sn.base[k]=hash(sn.edits[k]);delete sn.edits[k];done.push(k);continue;}
+    let conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]))&&hash(cur)!==(synced[k]||'');
     try{const a=JSON.parse(sn.edits[k]||'null'),b=JSON.parse(cur||'null');
       if(k==='cfg:plan'&&a&&b&&a.lines&&b.lines&&a.lines.length<b.lines.length)conflict=true;
-      if(k[0]==='d'&&Array.isArray(a)&&Array.isArray(b)&&a.length<b.length)conflict=true;}catch(e){}
+      if(k[0]==='d'&&Array.isArray(a)&&Array.isArray(b)){if(a.length<b.length)conflict=true;else{const sig=r=>JSON.stringify(r);const have=new Set(a.map(sig));let miss=false;for(const r of b)if(!have.has(sig(r))){miss=true;break;}conflict=miss;}}}catch(e){}
     if(conflict){conf.push(k);continue;}
     try{const ref=CLOUD.db.doc(docPath(k));
       if(k[0]==='d'){const arr=JSON.parse(sn.edits[k]);if(!arr.length){fails.push(nm(k)+': يوم فارغ');continue;}await ref.set({day:+k.slice(1),n:arr.length,j:sn.edits[k]});}
       else await ref.set({j:sn.edits[k]});
-      sn.rows[k]=sn.edits[k];sn.base[k]=hash(sn.edits[k]);delete sn.edits[k];done.push(k);}
+      sn.rows[k]=sn.edits[k];sn.base[k]=hash(sn.edits[k]);sn.synced=Object.assign({},sn.synced);sn.synced[k]=hash(sn.edits[k]);delete sn.edits[k];done.push(k);}
     catch(e){fails.push(nm(k)+': '+((e&&e.code)||e));}
   }
   for(const k of done){try{const s=await CLOUD.db.doc(docPath(k)).get({source:'server'});const cur=s.exists?(s.data()||{}).j:null;if(hash(cur)!==hash(sn.rows[k]))fails.push('تحقق: '+nm(k));}catch(e){fails.push('تحقق: '+nm(k));}}
