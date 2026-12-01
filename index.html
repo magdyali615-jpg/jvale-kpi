@@ -2023,11 +2023,14 @@ function onClosed(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadat
 async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status='nodb';pill();render();return;}CLOUD.db=db;
   if(window.__fallback){await window.__v11fallback();return;}
   try{const u=await claude.use('user');if(u){const w=await u.can('data.write');if(w===false)CLOUD.canWrite=false;}}catch(e){}
+  /* v15: liveness probe straight to the server. The offline cache and pending writes never count as Firebase being up. */
+  try{await Promise.race([db.doc('cfg/closed').get({source:'server'}),new Promise((_,rj)=>setTimeout(()=>rj(new Error('probe-timeout')),5000))]);if(window.__QS)window.__QS.reads++;}
+  catch(pe){if(window.__QS){window.__QS.probeFail=(pe&&(pe.code||pe.message))||'probe';if(pe&&pe.code==='resource-exhausted')window.__QS.exhausted=true;}if(window.__v11fallback){await window.__v11fallback();return;}}
   const pm=window.__perm||(()=>false);
   const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';CLOUD.lastErr=(e&&(e.code||e.message))||String(e);pill();try{window.__v11err&&window.__v11err(e);}catch(x){}try{const v=$('#view');if(v&&HOSTED&&!cloudReady())v.innerHTML='<div class="card"><h3>⚠ تعذّر تحميل البيانات</h3><p>السبب: <b dir="ltr">'+esc(CLOUD.lastErr)+'</b></p><p class="muted">حدّث الصفحة. لو تكررت المشكلة أرسل هذا النص لمسؤول النظام.</p></div>';}catch(x){}}};
   setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!CLOUD.lastErr){if(window.__v11fallback){window.__v11fallback();}else{const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}}}catch(x){}},5000);
   if(window.__any('home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
-  if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;pill();}
+  if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;if(window.__QS)window.__QS.pageTs=Date.now();pill();}
 
 const TABS=[['entry','تسجيل البيانات',viewEntry,bindEntry],['kpi','مؤشرات الأداء',viewKpi,bindKpi],['log','السجل اليومي',viewLog,bindLog],['tot','إجماليات مراكز العمل',viewTot,bindTot],['close','التصنيع على النظام',viewClose,bindClose],['dt','ساعات التوقف',viewDT,bindDT],['stops','التوقفات المفترضة',viewStops,bindStops],['map','مراكز العمل',viewMap,bindMap],['set','الاستبعاد والإعدادات',viewSettings,bindSettings],['data','البيانات',viewData,bindData],['guide','دليل الاستخدام',viewGuide,()=>{}]];
 
@@ -2643,7 +2646,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v14-20261130172000';window.__BUILD=BUILD;
+ const BUILD='v15-20261201094500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2803,7 +2806,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 /* v11: emergency snapshot on GitHub + quota indicator (owner) + reconciliation back to Firebase */
 (function(){
 const SNAP=window.__SNAP,REPO='magdyali615-jpg/jvale-kpi',SFILE='snapshot.enc.json';
-const QS={exhausted:false,reads:0,lastPush:0,lastPushHash:'',sha:null,pushing:false,err:'',pushedAt:null,fbReason:''};
+const QS={exhausted:false,reads:0,lastPush:0,lastPushHash:'',sha:null,pushing:false,err:'',pushedAt:null,fbReason:'',dirty:false,pageTs:0,probeFail:''};
 window.__QS=QS;
 const isOwner=()=>window.__fbRole==='owner';
 const tokGet=()=>{try{return localStorage.getItem('jvale_snap_tok')||'';}catch(e){return '';}};
@@ -2848,6 +2851,37 @@ async function pushPayload(p,why){
     QS.err='conflict';qUpdate();return false;
   }catch(e){QS.err='net';qUpdate();return false;}finally{QS.pushing=false;}
 }
+/* ---- v15: never overwrite a newer snapshot; 3-way per-field merge against the base this tab loaded ---- */
+async function liveSnapNow(){try{return await SNAP.fetchPages();}catch(e){return null;}}
+function mergeLiveIntoS(live){
+  QS.norm=QS.norm||{};let adopted=0,kept=0;
+  const by=rowsByDay(),liveRows=live.rows||{},days=new Set();
+  for(const k of Object.keys(liveRows))if(k[0]==='d')days.add(+k.slice(1));
+  for(const [d]of by)days.add(d);
+  for(const d of days){const k='d'+d,base=QS.norm[k]||'',mine=JSON.stringify(by.get(d)||[]),mineH=hash(mine),theirs=liveRows[k],theirsH=theirs==null?hash('[]'):hash(theirs);
+    if(mineH===base){if(theirsH!==base){S.data=S.data.filter(r=>r.day!==d);if(theirs)try{JSON.parse(theirs).forEach(a=>S.data.push({wc:a[0],day:d,prod:a[1],cyc:a[2],qty:a[3],hrs:a[4],x:a[5]||null}));}catch(e){}QS.norm[k]=theirsH;adopted++;}}
+    else if(theirsH!==base)kept++;}
+  const fam={'cfg:main':()=>sharedCfg(),'cfg:closed':()=>JSON.stringify(S.closedD||{}),'cfg:plan':()=>sharedPlan(),'cfg:audit':()=>sharedAudit()};
+  const lv={'cfg:main':live.cfg,'cfg:closed':live.closed,'cfg:plan':live.plan,'cfg:audit':live.audit};
+  for(const k of Object.keys(fam)){const base=QS.norm[k]||'',mineH=hash(fam[k]()),theirs=lv[k],theirsH=theirs==null?hash(''):hash(theirs);
+    if(mineH===base){if(theirsH!==base&&theirs!=null){try{
+      if(k==='cfg:main'){const o=JSON.parse(theirs);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];}
+      else if(k==='cfg:closed'){S.closedD=JSON.parse(theirs)||{};}
+      else if(k==='cfg:plan'){const p=JSON.parse(theirs);if(p)S.plan=p;}
+      else{const a=JSON.parse(theirs);if(a)S.audit=a;}
+      QS.norm[k]=theirsH;adopted++;}catch(e){}}}
+    else if(theirsH!==base)kept++;}
+  const edits=Object.assign({},live.edits||{});
+  {const by2=rowsByDay(),docs={};for(const [d,arr]of by2)docs['d'+d]=JSON.stringify(arr);
+   docs['cfg:main']=sharedCfg();docs['cfg:closed']=JSON.stringify(S.closedD||{});docs['cfg:plan']=sharedPlan();docs['cfg:audit']=sharedAudit();
+   for(const k of Object.keys(docs)){if(hash(docs[k])!==(QS.norm[k]||''))edits[k]=docs[k];}}
+  QS.lastAcc=live.acc||QS.lastAcc;
+  QS.snapData=Object.assign({},live,{edits});
+  CLOUD.rows=new Map();{const by3=rowsByDay();for(const [d,arr]of by3)CLOUD.rows.set(d,JSON.stringify(arr));}
+  CLOUD.cfg=sharedCfg();CLOUD.closed=JSON.stringify(S.closedD||{});CLOUD.plan=sharedPlan();CLOUD.audit=sharedAudit();
+  try{recompute();render();pill();}catch(e){}
+  return {adopted,kept};
+}
 /* automatic: after saves from the owner's session, built from data already in memory (zero reads) */
 let autoT=null;const dayKey=()=>new Date().toISOString().slice(0,10);
 function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTimeout(autoT);autoT=setTimeout(async()=>{
@@ -2855,10 +2889,16 @@ function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTime
   const age=Date.now()-QS.lastPush;if(age<1800000){autoT=setTimeout(()=>snapAuto(),1800000-age+1000);return;}
   let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=8){QS.err='cap';qUpdate();return;}}catch(e){}
   const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;
-  if(await pushPayload(p,'auto')){QS.autoSig=sig;try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}},600000);}
+  const _lv=await liveSnapNow();if(_lv&&_lv.ts>(QS.pageTs||0))return; /* v15: a newer snapshot exists - never clobber it */
+  if(await pushPayload(p,'auto')){QS.autoSig=sig;QS.pageTs=Date.now();try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}},600000);}
 {const F0=cloudFlush;cloudFlush=async function(){
   if(window.__fallback){if(!CLOUD.canWrite)return;if(CLOUD.busy){CLOUD.again=true;return;}CLOUD.busy=true;
-    try{if(!tokGet()){toast('⚠ التعديل لن يُحفظ: ضع توكن GitHub من مؤشر Firebase أعلى الصفحة','warn');CLOUD.status='err';}else{const ok=await pushPayload(buildPayload(),'edit');CLOUD.status=ok?'ok':'err';if(ok)CLOUD.last=new Date();else toast('⚠ تعذّر حفظ التعديل في نسخة الطوارئ: '+QS.err,'warn');}}catch(e){CLOUD.status='err';}
+    try{if(!tokGet()){toast('⚠ التعديل لن يُحفظ: ضع توكن GitHub من مؤشر Firebase أعلى الصفحة','warn');CLOUD.status='err';}else{
+      const live=await liveSnapNow();
+      if(live&&QS.snapData&&live.ts>QS.snapData.ts){const m=mergeLiveIntoS(live);if(m.adopted||m.kept)toast('🔀 تم دمج أحدث نسخة قبل الحفظ'+(m.kept?' - '+m.kept+' حقل متعارض أُبقي على تعديلك':''));}
+      const p=buildPayload();const ok=await pushPayload(p,'edit');CLOUD.status=ok?'ok':'err';
+      if(ok){QS.dirty=false;QS.snapData=Object.assign({},p);CLOUD.last=new Date();}
+      else toast('⚠ تعذّر حفظ التعديل في نسخة الطوارئ: '+QS.err,'warn');}}catch(e){CLOUD.status='err';}
     CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}return;}
   await F0.apply(this,arguments);if(CLOUD.status==='ok'&&isOwner())snapAuto();};}
 
@@ -2885,17 +2925,17 @@ window.__v11err=e=>{if(e&&e.code==='resource-exhausted'){QS.exhausted=true;qUpda
 function banner(){let b=document.getElementById('v11bar');if(!window.__fallback||!isOwner()){if(b)b.remove();return;}if(!b){b=document.createElement('div');b.id='v11bar';b.className='card bnr';b.style.cssText='margin-bottom:18px;padding:12px 18px;font-size:13.5px;line-height:1.7';}const v=document.getElementById('view');if(v&&b.parentNode!==v)v.insertAdjacentElement('afterbegin',b);
   const t=QS.snapData?fmt(QS.snapData.ts):'—';
   b.innerHTML='<b style="color:var(--warn)">⚠ وضع الطوارئ</b><span style="color:var(--ink)">حصة Firebase خلصت. العرض من نسخة احتياطية بتاريخ '+t+'. تسجيلك يُحفظ في النسخة الاحتياطية وتُزامنه لاحقًا بزر المزامنة.</span>';}
-{const P0=pill;pill=function(){P0.apply(this,arguments);if(window.__fallback&&!isOwner()&&QS.snapData){const p=$('#savest');if(p){p.className='pill ok';p.textContent='آخر تحديث: '+fmt(QS.snapData.ts);}}};}
+{const P0=pill;pill=function(){P0.apply(this,arguments);if(window.__fallback&&!isOwner()&&QS.snapData){const p=$('#savest');if(p){p.className='pill ok';p.textContent='قراءة من النسخة (GitHub) · آخر حفظ: '+fmt(QS.snapData.ts);}}};}
 
 /* ---- owner-only status indicator + panel ---- */
 function qUpdate(){if(!isOwner())return;let el=document.getElementById('qstat');
   if(!el){const p=document.getElementById('savest');if(!p)return;el=document.createElement('span');el.id='qstat';el.className='pill';el.style.cssText='cursor:pointer;margin-inline-start:6px';el.onclick=openPanel;p.insertAdjacentElement('afterend',el);}
   const ex=QS.exhausted||window.__fallback;
   el.className='pill '+(ex?'warn':'ok');el.style.background=ex?'#7f1d1d':'';el.style.color=ex?'#fff':'';
-  el.textContent=ex?'🔴 حصة Firebase خلصت - وضع الطوارئ':'🟢 Firebase شغال'+(QS.reads?' · قراءات الجلسة ≈ '+QS.reads:'');
+  el.textContent=ex?('🔴 وضع الطوارئ - قراءة من نسخة GitHub'+(QS.snapData?' · آخر حفظ '+fmt(QS.snapData.ts):'')):('🟢 مباشر من Firebase'+(QS.reads?' · قراءات الجلسة ≈ '+QS.reads:''));
   el.title='المتصفح لا يستطيع قراءة نسبة الحصة الحقيقية من Firebase. هذا المؤشر يرصد فقط خطأ نفاد الحصة (resource-exhausted). رقم القراءات تقدير لما وصل هذه الصفحة فقط ولا يشمل المستخدمين الآخرين. الحصة اليومية المجانية 50 ألف قراءة وتتجدد 10 صباحًا بتوقيت القاهرة.';}
 setInterval(()=>{if(isOwner())qUpdate();},3000);
-setInterval(async()=>{if(!isOwner()||!(QS.exhausted||window.__fallback)||!CLOUD.db)return;try{await CLOUD.db.doc('cfg/closed').get();QS.reads++;QS.exhausted=false;qUpdate();toast('✔ Firebase رجع يشتغل. حدّث الصفحة ثم اضغط "مزامنة" من مؤشر Firebase لو في تعديلات طوارئ.');}catch(e){}},900000);
+setInterval(async()=>{if(!(QS.exhausted||window.__fallback)||!CLOUD.db)return;try{await CLOUD.db.doc('cfg/closed').get({source:'server'});QS.reads++;QS.exhausted=false;qUpdate();toast(isOwner()?'✔ Firebase رجع يشتغل. حدّث الصفحة ثم اضغط "مزامنة" من مؤشر Firebase لو في تعديلات طوارئ.':'✔ الاتصال بـ Firebase رجع. حدّث الصفحة.');}catch(e){}},60000);
 const ERRT={'no-token':'لا يوجد توكن GitHub: نسخة الطوارئ لا تتحدث','token':'التوكن مرفوض أو منتهي','cap':'وصلنا للحد اليومي للتحديث التلقائي (8)','conflict':'تعارض في رفع النسخة، أعد المحاولة','net':'تعذّر الاتصال بـ GitHub'};
 function openPanel(){const o=document.createElement('div');o.className='modal';const ed=QS.snapData?Object.keys(QS.snapData.edits||{}).length:0;
   o.innerHTML='<div class="mbox" style="max-width:560px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 8px">حالة Firebase ونسخة الطوارئ</h3>'
@@ -2908,7 +2948,7 @@ function openPanel(){const o=document.createElement('div');o.className='modal';c
   document.body.appendChild(o);const $o=s=>o.querySelector(s),msg=t=>{$o('#q_msg').textContent=t;};
   $o('#q_x').onclick=()=>o.remove();
   $o('#q_save').onclick=()=>{const v=$o('#q_tok').value.trim();if(!v)return msg('اكتب التوكن أولاً');try{localStorage.setItem('jvale_snap_tok',v);}catch(e){}QS.err='';msg('✔ تم حفظ التوكن في هذا المتصفح');$o('#q_tok').value='';qUpdate();};
-  $o('#q_now').onclick=async()=>{if(window.__fallback)return msg('في وضع الطوارئ النسخة بتتحدث مع كل حفظ');if(!cloudReady())return msg('البيانات لم تُحمَّل بعد');msg('جارٍ الرفع...');const ok=await pushPayload(buildPayload(),'manual');msg(ok?'✔ تم تحديث النسخة':'تعذّر: '+(ERRT[QS.err]||QS.err));};
+  $o('#q_now').onclick=async()=>{if(window.__fallback)return msg('في وضع الطوارئ النسخة بتتحدث مع كل حفظ');if(!cloudReady())return msg('البيانات لم تُحمَّل بعد');msg('جارٍ الفحص...');const _lv=await liveSnapNow();if(_lv&&_lv.ts>(QS.pageTs||0))return msg('⚠ النسخة على GitHub أحدث من بيانات هذه الصفحة. حدّث الصفحة ثم أعد المحاولة.');msg('جارٍ الرفع...');const ok=await pushPayload(buildPayload(),'manual');if(ok)QS.pageTs=Date.now();msg(ok?'✔ تم تحديث النسخة':'تعذّر: '+(ERRT[QS.err]||QS.err));};
   $o('#q_sync').onclick=()=>{o.remove();syncFlow();};}
 /* ---- reconciliation: only touches documents edited during the emergency; shows conflicts; never overwrites silently ---- */
 async function readSnapAuth(){if(!tokGet())throw new Error('no-token');const r=await GH('contents/'+SFILE+'?ref=main&t='+Date.now());if(!r.ok)throw new Error('GitHub '+r.status);const meta=await r.json(),b=await (await GH('git/blobs/'+meta.sha)).json();QS.sha=meta.sha;return SNAP.dec(atob(b.content.replace(/\n/g,'')));}
@@ -2941,21 +2981,24 @@ async function syncFlow(){
 }
 {const RR0=render;render=function(){const r=RR0.apply(this,arguments);try{banner();}catch(e){}return r;};}
 /* ---- v12: viewers poll the snapshot (static file, zero Firestore reads); owner emergency writes debounced 15s ---- */
-{const CS0=cloudSchedule;cloudSchedule=function(){if(window.__fallback&&isOwner()){CLOUD.status='saving';clearTimeout(CLOUD.timer);CLOUD.timer=setTimeout(cloudFlush,15000);return;}return CS0.apply(this,arguments);};}
+{const CS0=cloudSchedule;cloudSchedule=function(){if(window.__fallback&&isOwner()){CLOUD.status='saving';QS.dirty=true;clearTimeout(CLOUD.timer);CLOUD.timer=setTimeout(cloudFlush,15000);return;}return CS0.apply(this,arguments);};}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__fallback&&isOwner()&&CLOUD.status==='saving'){clearTimeout(CLOUD.timer);cloudFlush();}});
 window.addEventListener('beforeunload',e=>{if(window.__fallback&&isOwner()&&CLOUD.status==='saving'){e.preventDefault();e.returnValue='';}});
 let pollBusy=false;
 setInterval(async()=>{
-  if(!window.__fallback||isOwner()||pollBusy||document.visibilityState!=='visible'||!QS.snapData)return;
+  if(!window.__fallback||pollBusy||document.visibilityState!=='visible'||!QS.snapData)return;
+  if(isOwner()&&QS.dirty)return; /* v15: the owner sees fresh snapshots too, but never over unsaved edits */
   pollBusy=true;
   try{
-    const r=await fetch('snapshot.enc.json',{cache:'no-cache'});if(!r.ok)return;
+    const r=await fetch('snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const sn=await SNAP.dec(await r.text());
     if(!sn||!(sn.ts>QS.snapData.ts))return;
     const ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modal=document.querySelector('.modal');
     if(typing||modal)return; /* try again next tick, never interrupt */
     const y=window.scrollY;
-    QS.snapData=sn;applySnap(sn);try{recompute();render();pill();}catch(e){}
+    QS.snapData=sn;applySnap(sn);
+    QS.norm={};{const by=rowsByDay();for(const [d,arr] of by)QS.norm['d'+d]=hash(JSON.stringify(arr));QS.norm['cfg:main']=hash(sharedCfg());QS.norm['cfg:closed']=hash(JSON.stringify(S.closedD||{}));QS.norm['cfg:plan']=hash(sharedPlan());QS.norm['cfg:audit']=hash(sharedAudit());}
+    try{recompute();render();pill();}catch(e){}
     window.scrollTo(0,y);
   }catch(e){}finally{pollBusy=false;}
 },30000);
