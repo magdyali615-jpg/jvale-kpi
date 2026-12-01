@@ -2882,6 +2882,31 @@ function mergeLiveIntoS(live){
   try{recompute();render();pill();}catch(e){}
   return {adopted,kept};
 }
+/* ---- v16: merge the plan line by line (by line id) instead of replacing the whole plan ---- */
+function mergePlanField(baseS,mineS,liveS){
+  let base,mine,live;
+  try{base=JSON.parse(baseS||'{}')||{};}catch(e){base={};}
+  try{mine=JSON.parse(mineS||'{}')||{};}catch(e){return null;}
+  try{live=JSON.parse(liveS||'{}')||{};}catch(e){return null;}
+  if(!Array.isArray(mine.lines)||!Array.isArray(live.lines))return null;
+  const J=JSON.stringify;
+  const bi=new Map((base.lines||[]).map(l=>[l.id,l])),li=new Map(live.lines.map(l=>[l.id,l]));
+  const out=[],seen=new Set();
+  for(const l of mine.lines){
+    const b=bi.get(l.id),lv=li.get(l.id),mineCh=!b||J(l)!==J(b);
+    if(!lv){if(mineCh){out.push(l);seen.add(l.id);}continue;}   /* gone from live: keep mine only if I changed it */
+    out.push(mineCh&&J(l)!==J(lv)?l:lv);seen.add(l.id);          /* changed here wins; otherwise take live */
+  }
+  for(const l of live.lines)if(!seen.has(l.id)&&!bi.has(l.id)){out.push(l);seen.add(l.id);} /* new in live: adopt */
+  const files=(mine.files||[]).slice();const fk=new Set(files.map(f=>f.name+'|'+f.at));
+  for(const f of (live.files||[]))if(!fk.has(f.name+'|'+f.at)){files.push(f);}
+  const bd=base.due||{},md=mine.due||{},ld=live.due||{},due={};
+  for(const k of new Set([...Object.keys(md),...Object.keys(ld)])){
+    const mv=md[k],lv=ld[k],bv=bd[k];
+    if(mv===undefined)due[k]=lv;else if(lv===undefined)due[k]=mv;else due[k]=(J(mv)===J(bv)?lv:mv);
+  }
+  return JSON.stringify({files,lines:out,due});
+}
 /* automatic: after saves from the owner's session, built from data already in memory (zero reads) */
 let autoT=null;const dayKey=()=>new Date().toISOString().slice(0,10);
 function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTimeout(autoT);autoT=setTimeout(async()=>{
@@ -2889,13 +2914,22 @@ function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTime
   const age=Date.now()-QS.lastPush;if(age<1800000){autoT=setTimeout(()=>snapAuto(),1800000-age+1000);return;}
   let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=8){QS.err='cap';qUpdate();return;}}catch(e){}
   const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;
-  const _lv=await liveSnapNow();if(_lv&&_lv.ts>(QS.pageTs||0))return; /* v15: a newer snapshot exists - never clobber it */
+  const _lv=await liveSnapNow();if(!_lv)return; if(_lv.ts>(QS.pageTs||0))return; /* v15/v16: a newer snapshot exists - never clobber it */
   if(await pushPayload(p,'auto')){QS.autoSig=sig;QS.pageTs=Date.now();try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}},600000);}
 {const F0=cloudFlush;cloudFlush=async function(){
   if(window.__fallback){if(!CLOUD.canWrite)return;if(CLOUD.busy){CLOUD.again=true;return;}CLOUD.busy=true;
     try{if(!tokGet()){toast('⚠ التعديل لن يُحفظ: ضع توكن GitHub من مؤشر Firebase أعلى الصفحة','warn');CLOUD.status='err';}else{
       const live=await liveSnapNow();
-      if(live&&QS.snapData&&live.ts>QS.snapData.ts){const m=mergeLiveIntoS(live);if(m.adopted||m.kept)toast('🔀 تم دمج أحدث نسخة قبل الحفظ'+(m.kept?' - '+m.kept+' حقل متعارض أُبقي على تعديلك':''));}
+      if(!live){toast('⚠ تعذّر قراءة أحدث نسخة من الموقع - لم يُحفظ التعديل، إعادة محاولة بعد ثوانٍ','warn');CLOUD.status='err';CLOUD.busy=false;if(CLOUD.again===undefined)CLOUD.again=false;setTimeout(()=>{try{cloudSchedule();}catch(e){}},5000);pill();return;}
+      if(QS.snapData&&live.ts>QS.snapData.ts){
+        const basePlan=(QS.snapData.plan||'');
+        const m=mergeLiveIntoS(live);
+        try{const merged=mergePlanField(basePlan,sharedPlan(),live.plan||'');
+          if(merged){const cur=sharedPlan();if(merged!==cur){S.plan=JSON.parse(merged);QS.norm=QS.norm||{};QS.norm['cfg:plan']=hash(live.plan||'');toast('🔀 تم دمج الخطة سطر بسطر مع أحدث نسخة قبل الحفظ');}
+            else{QS.norm=QS.norm||{};QS.norm['cfg:plan']=hash(live.plan||'');}
+          }}catch(e){}
+        if(m.adopted||m.kept)toast('🔀 تم دمج أحدث نسخة قبل الحفظ'+(m.kept?' - '+m.kept+' حقل متعارض أُبقي على تعديلك':''));
+      }
       const p=buildPayload();const ok=await pushPayload(p,'edit');CLOUD.status=ok?'ok':'err';
       if(ok){QS.dirty=false;QS.snapData=Object.assign({},p);CLOUD.last=new Date();}
       else toast('⚠ تعذّر حفظ التعديل في نسخة الطوارئ: '+QS.err,'warn');}}catch(e){CLOUD.status='err';}
