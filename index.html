@@ -3077,6 +3077,40 @@ async function autoSync(){
   return QS.autoSync;
 }
 window.__autoSync=autoSync;
+/* ---- v19: match badge. Green only when the Firebase copy and the GitHub snapshot are verified identical (plan, day rows, audit, settings). Zero Firestore reads: it compares the server-confirmed copies the page already holds against the snapshot file. ---- */
+let gmEl=null,gmLast=0;
+function gmShow(kind,text,title){
+  if(!isOwner())return;
+  if(!gmEl){const p=document.getElementById('savest');if(!p)return;gmEl=document.createElement('span');gmEl.id='gmatch';gmEl.style.cssText='margin-inline-start:6px';p.insertAdjacentElement('afterend',gmEl);}
+  gmEl.className='pill '+(kind==='ok'?'ok':kind==='bad'?'warn':'');
+  gmEl.style.background=kind==='ok'?'#14532d':kind==='bad'?'#7f1d1d':'';gmEl.style.color=(kind==='ok'||kind==='bad')?'#fff':'';
+  gmEl.textContent=text;gmEl.title=title||'';
+}
+async function gmCheck(force){
+  if(!isOwner())return;
+  if(window.__fallback){if(gmEl){gmEl.remove();gmEl=null;}return;}
+  if(!force&&Date.now()-gmLast<30000)return;
+  if(!CLOUD.db||!cloudReady()||!CLOUD.serverGot){gmShow('wait','⏳ لم يتم التحقق بعد من نسخة GitHub','ستظهر الحالة بعد وصول بيانات Firebase كاملة');return;}
+  gmLast=Date.now();
+  let sn=null;
+  try{sn=await SNAP.fetchPages();}catch(e){gmShow('wait','⚠ تعذّر قراءة نسخة GitHub','النسخة الاحتياطية على GitHub غير متاحة الآن');return;}
+  if(!sn){gmShow('wait','⚠ تعذّر قراءة نسخة GitHub','النسخة الاحتياطية على GitHub غير متاحة الآن');return;}
+  const diffs=[];
+  if(hash(CLOUD.plan)!==hash(sn.plan))diffs.push('الخطة');
+  if(hash(CLOUD.audit)!==hash(sn.audit))diffs.push('سجل التدقيق');
+  const days=new Set();for(const k of CLOUD.rows.keys())days.add('d'+k);for(const k of Object.keys(sn.rows||{}))if(k[0]==='d')days.add(k);
+  let rd=0;
+  for(const k of days){const a=CLOUD.rows.get(+k.slice(1));const b=(sn.rows||{})[k];if((a==null)!==(b==null)||(a!=null&&a!==b))rd++;}
+  if(rd)diffs.push(rd+' يوم بيانات');
+  const t=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  if(diffs.length)gmShow('bad','⚠ غير مطابق مع GitHub: '+diffs.join('، '),'نسخة Firebase ونسخة GitHub مختلفتان في: '+diffs.join('، ')+' — آخر تحقق '+t);
+  else gmShow('ok','✔ تم التطابق مع GitHub الساعة '+t,'Firebase ونسخة GitHub متطابقتان في الخطة وبيانات الأيام وسجل التدقيق — آخر تحقق '+t);
+}
+window.__gmCheck=gmCheck;
+{const AR0=afterRemote;afterRemote=function(){const r=AR0.apply(this,arguments);try{gmCheck();}catch(e){}return r;};}
+setInterval(()=>{try{gmCheck();}catch(e){}},180000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')try{gmCheck();}catch(e){}});
+setTimeout(()=>{try{gmCheck(true);}catch(e){}},5000);
 /* ---- v12: viewers poll the snapshot (static file, zero Firestore reads); owner emergency writes debounced 15s ---- */
 {const CS0=cloudSchedule;cloudSchedule=function(){if(window.__fallback&&isOwner()){CLOUD.status='saving';QS.dirty=true;clearTimeout(CLOUD.timer);CLOUD.timer=setTimeout(cloudFlush,15000);return;}return CS0.apply(this,arguments);};}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&window.__fallback&&isOwner()&&CLOUD.status==='saving'){clearTimeout(CLOUD.timer);cloudFlush();}});
