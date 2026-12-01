@@ -2678,7 +2678,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v15-20261201094500';window.__BUILD=BUILD;
+ const BUILD='v21-20261201112659';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2940,14 +2940,34 @@ function mergePlanField(baseS,mineS,liveS){
   return JSON.stringify({files,lines:out,due});
 }
 /* automatic: after saves from the owner's session, built from data already in memory (zero reads) */
+const SNAP_DELAY=60000,SNAP_GAP=180000,SNAP_CAP=30;
+/* v21: a newer snapshot may be replaced only when this page already holds every day row and plan line in it (nothing of theirs is lost). */
+function ourCovers(p,lv){try{
+  for(const k of Object.keys(lv.rows||{})){if(k[0]!=='d')continue;const b=JSON.parse(lv.rows[k]||'[]'),a=JSON.parse((p.rows||{})[k]||'[]');const m=mergeDay(a,b);if(!m.ok||m.changed)return false;}
+  const lp=JSON.parse(lv.plan||'null'),op=JSON.parse(p.plan||'null');if(lp&&lp.lines&&(!op||!op.lines||op.lines.length<lp.lines.length))return false;
+  return true;}catch(e){return false;}}
+/* v21: per-save status for the owner: Firebase and GitHub, with times. */
+let dualEl=null;
+function dualShow(){
+  if(!isOwner()||window.__fallback)return;
+  if(!dualEl){const p=document.getElementById('savest');if(!p)return;dualEl=document.createElement('span');dualEl.id='dualst';dualEl.className='pill';dualEl.style.cssText='margin-inline-start:6px';p.insertAdjacentElement('afterend',dualEl);}
+  const tm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  if(!QS.fbAt){dualEl.style.display='none';return;}dualEl.style.display='';
+  const fb='Firebase ✔ '+tm(QS.fbAt);
+  if(QS.pushedAt&&QS.pushedAt>=QS.fbAt){dualEl.className='pill ok';dualEl.textContent=fb+' + GitHub ✔ '+tm(QS.pushedAt);dualEl.title='آخر حفظ موجود في Firebase وفي نسخة GitHub';return;}
+  const bad=QS.err&&QS.err!=='cap'?QS.err:'';
+  dualEl.className='pill warn';
+  dualEl.textContent=fb+' + GitHub '+(bad==='stale'?'✖ حدّث الصفحة':bad==='cap'?'✖ حد اليوم':bad?'✖ '+bad:'⏳ خلال دقيقة');
+  dualEl.title='الحفظ في Firebase تم. نسخة GitHub تتحدث تلقائيًا بعد دقيقة من آخر حفظ.';}
+setInterval(()=>{try{dualShow();}catch(e){}},3000);
 let autoT=null;const dayKey=()=>new Date().toISOString().slice(0,10);
 function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTimeout(autoT);autoT=setTimeout(async()=>{
   if(!cloudReady()||CLOUD.status!=='ok')return;
-  const age=Date.now()-QS.lastPush;if(age<1800000){autoT=setTimeout(()=>snapAuto(),1800000-age+1000);return;}
-  let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=8){QS.err='cap';qUpdate();return;}}catch(e){}
+  const age=Date.now()-QS.lastPush;if(age<SNAP_GAP){autoT=setTimeout(()=>snapAuto(),SNAP_GAP-age+1000);return;}
+  let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=SNAP_CAP){QS.err='cap';qUpdate();return;}}catch(e){}
   const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;
-  const _lv=await liveSnapNow();if(!_lv)return; if(_lv.ts>(QS.pageTs||0))return; /* v15/v16: a newer snapshot exists - never clobber it */
-  if(await pushPayload(p,'auto')){QS.autoSig=sig;QS.pageTs=Date.now();try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}},600000);}
+  const _lv=await liveSnapNow();if(!_lv)return; if(_lv.ts>(QS.pageTs||0)&&!ourCovers(p,_lv)){QS.err='stale';qUpdate();return;} /* v21: a newer snapshot exists - push only if ours already contains everything in it */
+  if(await pushPayload(p,'auto')){QS.autoSig=sig;QS.pageTs=Date.now();QS.autoRetry=0;try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}else if((QS.autoRetry=(QS.autoRetry||0)+1)<=3){autoT=setTimeout(()=>snapAuto(),60000);}},SNAP_DELAY);}
 {const F0=cloudFlush;cloudFlush=async function(){
   if(window.__fallback){if(!CLOUD.canWrite)return;if(CLOUD.busy){CLOUD.again=true;return;}CLOUD.busy=true;
     try{if(!tokGet()){toast('⚠ التعديل لن يُحفظ: ضع توكن GitHub من مؤشر Firebase أعلى الصفحة','warn');CLOUD.status='err';}else{
@@ -2966,7 +2986,7 @@ function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTime
       if(ok){QS.dirty=false;QS.snapData=Object.assign({},p);CLOUD.last=new Date();}
       else toast('⚠ تعذّر حفظ التعديل في نسخة الطوارئ: '+QS.err,'warn');}}catch(e){CLOUD.status='err';}
     CLOUD.busy=false;pill();if(CLOUD.again){CLOUD.again=false;cloudSchedule();}return;}
-  await F0.apply(this,arguments);if(CLOUD.status==='ok'&&isOwner())snapAuto();};}
+  await F0.apply(this,arguments);if(CLOUD.status==='ok'&&isOwner()){QS.fbAt=new Date();try{dualShow();}catch(e){}snapAuto();}};}
 
 /* ---- emergency (fallback) mode ---- */
 function applySnap(sn){
@@ -3048,6 +3068,24 @@ async function syncFlow(){
 }
 {const RR0=render;render=function(){const r=RR0.apply(this,arguments);try{banner();}catch(e){}return r;};}
 /* ---- v18: automatic reconciliation, no button. Runs once on load before the page paints, so a successful Firebase load can never make emergency work look missing. Same rules as the sync button: safe items are written, conflicts keep the Firebase copy, nothing is overwritten silently. ---- */
+/* ---- v21: safe day merge. Same row (work center + product + plan line + qty): if one side has hours 0 and no machine time, take the side with computed hours. A row that exists on only one side is added. Two different real values = conflict, nothing written. ---- */
+function mergeDay(a,b){
+  const L=x=>(x&&x[5]&&x[5].plan&&x[5].plan.l)||'',key=x=>[x[0],x[1],L(x)].join('||'),sig=x=>JSON.stringify(x),empty=x=>!(+x[4])&&!(x[5]&&x[5].mt);
+  const rows=a.slice(),used=new Array(a.length).fill(false),cnt={};
+  a.forEach((x,i)=>{const s=sig(x);(cnt[s]=cnt[s]||[]).push(i);});
+  const rest=[];
+  for(const r of b){const l=cnt[sig(r)];if(l&&l.length){used[l.shift()]=true;}else rest.push(r);}
+  let changed=false;const extra=[];
+  for(const r of rest){
+    let j=-1;for(let i=0;i<a.length;i++){if(!used[i]&&key(a[i])===key(r)){j=i;break;}}
+    if(j<0){extra.push(r);changed=true;continue;}
+    const s=a[j];if(+s[3]!==+r[3])return{ok:false};
+    if(empty(r)){used[j]=true;}
+    else if(empty(s)){rows[j]=r;used[j]=true;changed=true;}
+    else return{ok:false};
+  }
+  return{ok:true,changed:changed,rows:rows.concat(extra)};
+}
 async function autoSync(){
   if(QS.autoSyncDone)return null;QS.autoSyncDone=true;
   if(window.__fallback||!CLOUD.db||!isOwner())return null;
@@ -3065,7 +3103,7 @@ async function autoSync(){
     let conflict=hash(cur)!==(sn.base[k]||'')&&!(cur==null&&!(sn.base[k]))&&hash(cur)!==(synced[k]||'');
     try{const a=JSON.parse(sn.edits[k]||'null'),b=JSON.parse(cur||'null');
       if(k==='cfg:plan'&&a&&b&&a.lines&&b.lines&&a.lines.length<b.lines.length)conflict=true;
-      if(k[0]==='d'&&Array.isArray(a)&&Array.isArray(b)){if(a.length<b.length)conflict=true;else{const sig=r=>JSON.stringify(r);const have=new Set(a.map(sig));let miss=false;for(const r of b)if(!have.has(sig(r))){miss=true;break;}conflict=miss;}}}catch(e){}
+      if(k[0]==='d'&&Array.isArray(a)&&Array.isArray(b)){const m=a.length<b.length?{ok:false}:mergeDay(a,b);if(m.ok){conflict=false;if(m.changed)sn.edits[k]=JSON.stringify(m.rows);}else conflict=true;}}catch(e){}
     if(conflict){conf.push(k);continue;}
     try{const ref=CLOUD.db.doc(docPath(k));
       if(k[0]==='d'){const arr=JSON.parse(sn.edits[k]);if(!arr.length){fails.push(nm(k)+': يوم فارغ');continue;}await ref.set({day:+k.slice(1),n:arr.length,j:sn.edits[k]});}
