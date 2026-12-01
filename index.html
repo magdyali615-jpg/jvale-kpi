@@ -2028,7 +2028,17 @@ async function cloudInit(){const db=await claude.use('db');if(!db){CLOUD.status=
   catch(pe){if(window.__QS){window.__QS.probeFail=(pe&&(pe.code||pe.message))||'probe';if(pe&&pe.code==='resource-exhausted')window.__QS.exhausted=true;}if(window.__v11fallback){await window.__v11fallback();return;}}
   const pm=window.__perm||(()=>false);
   const err=e=>{if(e&&e.code==='revoked'){CLOUD.canWrite=false;toast('🔒 سُحبت صلاحية الوصول','warn');}else{CLOUD.status='err';CLOUD.lastErr=(e&&(e.code||e.message))||String(e);pill();try{window.__v11err&&window.__v11err(e);}catch(x){}try{const v=$('#view');if(v&&HOSTED&&!cloudReady())v.innerHTML='<div class="card"><h3>⚠ تعذّر تحميل البيانات</h3><p>السبب: <b dir="ltr">'+esc(CLOUD.lastErr)+'</b></p><p class="muted">حدّث الصفحة. لو تكررت المشكلة أرسل هذا النص لمسؤول النظام.</p></div>';}catch(x){}}};
-  setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!CLOUD.lastErr){if(window.__v11fallback){window.__v11fallback();}else{const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}}}catch(x){}},5000);
+  /* v17: a slow start is not a quota problem. Probe Firebase before ever switching to the snapshot. */
+setTimeout(async()=>{try{
+    if(!(HOSTED&&!cloudReady()&&!CLOUD.lastErr))return;
+    if(window.__fallback)return;
+    let probeOk=false;
+    try{const _db=firebase.firestore();await Promise.race([_db.doc('cfg/closed').get({source:'server'}),new Promise((_,rj)=>setTimeout(()=>rj(Object.assign(new Error('probe-timeout'),{code:'probe-timeout'})),8000))]);probeOk=true;}
+    catch(pe){if(window.__QS){window.__QS.probeFail=(pe&&(pe.code||pe.message))||'probe';if(pe&&pe.code==='resource-exhausted')window.__QS.exhausted=true;}}
+    if(probeOk){setTimeout(()=>{try{if(HOSTED&&!cloudReady()&&!window.__fallback&&window.__v11fallback)window.__v11fallback();}catch(e){}},40000);return;} /* Firebase answers, it is only slow: keep waiting, never say "quota"; last-resort fallback 40s later */
+    if(window.__v11fallback){window.__v11fallback();}
+    else{const v=$('#view');if(v)v.innerHTML='<div class="card"><h3>⚠ التحميل بطيء</h3><p class="muted">لم يصل: '+Object.keys(CLOUD.got).filter(k=>!CLOUD.got[k]).join(', ')+'. تأكد من الاتصال ثم حدّث الصفحة.</p></div>';}
+  }catch(x){}},20000);
   if(window.__any('home','kpi','tot','dt','stops','qc','rpt','log','entry','close','map','set','tg','data','bk','lock'))db.collection('rows').onSnapshot(onRows,err);else CLOUD.got.rows=true;db.doc('cfg/main').onSnapshot(onCfg,err);db.doc('cfg/closed').onSnapshot(onClosed,err);
   if(window.__any('plan','planEdit','bk'))db.doc('cfg/plan').onSnapshot(onPlan,err);else CLOUD.got.plan=true;if(window.__any('audit','bk'))db.doc('cfg/audit').onSnapshot(onAudit,err);else CLOUD.got.audit=true;if(window.__QS)window.__QS.pageTs=Date.now();pill();}
 
