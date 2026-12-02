@@ -2,7 +2,12 @@ name: Firebase to GitHub snapshot sync
 on:
   schedule:
     - cron: '7,27,47 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      accept_decrease:
+        description: 'One-time: day docs allowed to have fewer rows than the snapshot, e.g. d46327'
+        required: false
+        default: ''
 concurrency:
   group: snapshot-sync
   cancel-in-progress: false
@@ -23,6 +28,7 @@ jobs:
       - name: Refresh snapshot from Firebase
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ACCEPT_DECREASE: ${{ github.event.inputs.accept_decrease }}
           ACCEPT_DECREASE: ${{ github.event.inputs.accept_decrease }}
         run: node .github/scripts/snapshot-sync.mjs
       - name: Commit if changed
