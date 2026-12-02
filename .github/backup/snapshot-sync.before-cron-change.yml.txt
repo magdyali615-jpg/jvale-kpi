@@ -1,0 +1,35 @@
+name: Firebase to GitHub snapshot sync
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+concurrency:
+  group: snapshot-sync
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save firebase-admin@12
+      - name: Refresh snapshot from Firebase
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node .github/scripts/snapshot-sync.mjs
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet -- snapshot.enc.json; then
+            git config user.name "jvale-sync"
+            git config user.email "jvale-sync@users.noreply.github.com"
+            git add snapshot.enc.json
+            git commit -m "snapshot: auto sync from Firebase $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
