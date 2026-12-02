@@ -21,7 +21,9 @@ const g = async p => { const s = await db.doc(p).get(); return s.exists ? (s.dat
 const cfg = await g('cfg/main'), closed = await g('cfg/closed'), plan = await g('cfg/plan'), audit = await g('cfg/audit');
 
 // safety: guard decides write / no-op / abort (never overwrites emergency edits or data Firestore lacks)
-const verdict = decide(old, { rows, cfg, closed, plan, audit });
+const accept = (process.env.ACCEPT_DECREASE || '').split(',').map(s => s.trim()).filter(s => /^d[0-9]+$/.test(s));
+if (accept.length) console.log('Accepting a lower row count for:', accept.join(','));
+const verdict = decide(old, { rows, cfg, closed, plan, audit }, accept);
 if (verdict.action === 'abort') { console.error('ABORT, nothing written:', verdict.reason); process.exit(1); }
 if (verdict.action === 'noop') { console.log('No change, nothing written.'); process.exit(0); }
 console.log('Will update:', verdict.changed.join(','));
