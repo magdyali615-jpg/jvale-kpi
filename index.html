@@ -2703,7 +2703,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v27-20261202101200';window.__BUILD=BUILD;
+ const BUILD='v28-20261202135744';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -2985,12 +2985,31 @@ function dualShow(){
   dualEl.textContent=fb+' + GitHub '+(bad==='stale'?'✖ حدّث الصفحة':bad==='cap'?'✖ حد اليوم':bad?'✖ '+bad:'⏳ خلال دقيقة');
   dualEl.title='الحفظ في Firebase تم. نسخة GitHub تتحدث تلقائيًا بعد دقيقة من آخر حفظ.';}
 setInterval(()=>{try{dualShow();}catch(e){}},3000);
+
+/* v28: ask GitHub Actions to run the Firebase->snapshot sync (repository_dispatch), instead of pushing the snapshot from this browser */
+async function triggerSync(sig,cnt){
+  if(!tokGet())return false;
+  try{const t0=Date.now();
+    const r=await GH('dispatches',{method:'POST',body:JSON.stringify({event_type:'snapshot-sync'})});
+    if(r.status!==204)return false;
+    QS.autoSig=sig;QS.pageTs=Date.now();QS.autoRetry=0;QS.err='';
+    try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}
+    qUpdate();
+    (async()=>{for(let i=0;i<12;i++){await new Promise(z=>setTimeout(z,20000));
+      try{const rr=await fetch('https://api.github.com/repos/'+REPO+'/actions/runs?event=repository_dispatch&per_page=5&t='+Date.now(),{cache:'no-store'});if(!rr.ok)continue;
+        const j=await rr.json(),run=(j.workflow_runs||[]).find(x=>Date.parse(x.created_at)>=t0-15000);
+        if(run&&run.status==='completed'){if(run.conclusion==='success'){QS.pushedAt=new Date(run.updated_at);QS.err='';}else QS.err='sync-failed';qUpdate();return;}
+      }catch(e){}}
+      QS.err='sync-slow';qUpdate();})();
+    return true;
+  }catch(e){return false;}
+}
 let autoT=null;const dayKey=()=>new Date().toISOString().slice(0,10);
 function snapAuto(){if(!isOwner()||window.__fallback||!tokGet())return;clearTimeout(autoT);autoT=setTimeout(async()=>{
   if(!cloudReady()||CLOUD.status!=='ok')return;
   const age=Date.now()-QS.lastPush;if(age<SNAP_GAP){autoT=setTimeout(()=>snapAuto(),SNAP_GAP-age+1000);return;}
   let cnt=0;try{const o=JSON.parse(localStorage.getItem('jvale_snap_cnt')||'{}');cnt=o.d===dayKey()?o.n:0;if(cnt>=SNAP_CAP){QS.err='cap';qUpdate();return;}}catch(e){}
-  const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;
+  const p=buildPayload(),sig=hash(JSON.stringify(p.rows)+p.cfg+p.closed+p.plan+p.audit);if(sig===QS.autoSig)return;if(await triggerSync(sig,cnt))return;
   const _lv=await liveSnapNow();if(!_lv)return; if(_lv.ts>(QS.pageTs||0)&&!ourCovers(p,_lv)){QS.err='stale';qUpdate();return;} /* v21: a newer snapshot exists - push only if ours already contains everything in it */
   if(await pushPayload(p,'auto')){QS.autoSig=sig;QS.pageTs=Date.now();QS.autoRetry=0;try{localStorage.setItem('jvale_snap_cnt',JSON.stringify({d:dayKey(),n:cnt+1}));}catch(e){}}else if((QS.autoRetry=(QS.autoRetry||0)+1)<=3){autoT=setTimeout(()=>snapAuto(),60000);}},SNAP_DELAY);}
 {const F0=cloudFlush;cloudFlush=async function(){
