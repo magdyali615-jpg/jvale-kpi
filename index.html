@@ -779,18 +779,22 @@ const DB={hide:new Set(),scope:'month'},KP3=[['u','استغلال الطاقة',
 const pcs=v=>v==null?'—':(Math.round(v*1000)/10).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
 const mtProd=()=>{const s=new Set();R.log.forEach(r=>{if(r.run>0)s.add(r.dept+'\u0001'+r.day);});return s;};
 function dbAggM(rows,ps){const t={qty:0,cap:0,ideal:0,run:0,plan:0,planA:0};rows.forEach(r=>{t.qty+=r.qty;t.cap+=r.cap;t.ideal+=r.ideal;t.run+=r.run;t.plan+=r.plan;t.planA+=(MT.avail==='all'||ps.has(r.dept+'\u0001'+r.day))?r.plan:0;});return Object.assign(t,{u:t.cap?t.qty/t.cap:null,p:t.run?t.ideal/t.run:null,a:t.planA?t.run/t.planA:null});}
+function mtPlantOf(Rx){const ps=new Set();Rx.log.forEach(r=>{if(r.run>0)ps.add(r.dept+'\u0001'+r.day);});
+  const depts=Rx.monthTable().map(m=>{const t=dbAggM(Rx.log.filter(x=>x.dept===m.dept),ps);return {dept:m.dept,u:t.u,p:t.p,a:t.a,qty:t.qty,cap:t.cap,ideal:t.ideal,run:t.run,run2:t.run,plan:t.planA};});
+  const ach=MT.basis==='ach',mean=k=>{const v=depts.filter(d=>d.u!=null||d.p!=null||d.a!=null).map(d=>d[k]==null?null:(ach&&k==='u'?d[k]/TGM.u:d[k])).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;};
+  return {depts,ach,plant:{u:mean('u'),p:mean('p'),a:mean('a')}};}
 function dbAgg(rows){const t={qty:0,cap:0,ideal:0,run:0,plan:0};rows.forEach(r=>{t.qty+=r.qty;t.cap+=r.cap;t.ideal+=r.ideal;t.run+=r.run;t.plan+=r.plan;});return Object.assign(t,{u:t.cap?t.qty/t.cap:null,p:t.run?t.ideal/t.run:null,a:t.plan?t.run/t.plan:null});}
 function dbSeries(){const g=new Map();R.log.forEach(r=>{let a=g.get(r.day);if(!a){a=[];g.set(r.day,a);}a.push(r);});return R.validDays.map(d=>Object.assign({d},dbAgg(g.get(d)||[])));}
-function viewDash(d){const ser=dbSeries(),i=ser.findIndex(x=>x.d===d);if(i<0)return '';const month=DB.scope==='month',MC=month?mtCalc(MT.method):null,cur=month?MC.plantV:ser[i],prev=month?null:(i>0?ser[i-1]:null),C=2*Math.PI*42,cnt=k=>month?MC.plantV['n'+k]:R.dayTable(d).filter(r=>r[k]!=null).length,scopeTxt=month?'إجمالي '+R.pWord+' '+MC.per:'يوم '+iso(d),methTxt=k=>MT.method==='avg'?'متوسط '+cnt(k)+' قسم':'مجموع ÷ مجموع';
-  const ring=([k,t,tg,col])=>{const v=cur[k],pv=prev?prev[k]:null,ok=v!=null&&v>=tg-1e-9,dl=(v!=null&&pv!=null)?(v-pv)*100:null,a=tg*2*Math.PI;
+function viewDash(d){const ser=dbSeries(),i=ser.findIndex(x=>x.d===d);if(i<0)return '';const month=DB.scope==='month',MC=month?mtCalc(MT.method):null,cur=month?(MC.ach?MC.plant:MC.plantV):ser[i],prev=month?null:(i>0?ser[i-1]:null),C=2*Math.PI*42,cnt=k=>month?MC.plantV['n'+k]:R.dayTable(d).filter(r=>r[k]!=null).length,scopeTxt=month?'إجمالي '+R.pWord+' '+MC.per:'يوم '+iso(d),methTxt=k=>MT.method==='avg'?'متوسط '+cnt(k)+' قسم':'مجموع ÷ مجموع';
+  const ring=([k,t,tg0,col])=>{const tg=(month&&MC.ach&&k==='u')?1:tg0,v=cur[k],pv=prev?prev[k]:null,ok=v!=null&&v>=tg-1e-9,dl=(v!=null&&pv!=null)?(v-pv)*100:null,a=tg*2*Math.PI;
     const tick=tg<1?`<line x1="${50+36*Math.cos(a)}" y1="${50+36*Math.sin(a)}" x2="${50+48*Math.cos(a)}" y2="${50+48*Math.sin(a)}" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round"/>`:'';
     return `<div class="ring-card" style="--rc:${col}"><div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42" fill="none" stroke-width="9"/><circle class="fg" data-f="${v==null?0:Math.min(v,1)}" cx="50" cy="50" r="42" fill="none" stroke="${ok?'var(--good)':'var(--bad)'}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"/>${tick}</svg><div class="rv ${ok?'good':'bad'}" ${v==null?'':`data-cu="${v*100}"`}>${pcs(v)}</div></div>
-     <div class="rc-b"><div class="rc-t">${t}</div><div class="rc-s">الهدف ${Math.round(tg*100)}% — ${scopeTxt} — ${methTxt(k)}</div><div class="rc-s ${ok?'good':'bad'}">${v==null?'لا يوجد بيانات':ok?'✔ محقق':'أقل من الهدف بـ '+((tg-v)*100).toFixed(1)+' نقطة'}</div>${dl==null?'':`<div class="delta ${dl>=0?'up':'dn'}">${dl>=0?'▲':'▼'} ${Math.abs(dl).toFixed(1)} نقطة عن اليوم السابق</div>`}</div></div>`;};
+     <div class="rc-b"><div class="rc-t">${t}</div><div class="rc-s">${tg!==tg0?'نسبة إنجاز الهدف '+Math.round(tg0*100)+'% (القيمة ÷ '+Math.round(tg0*100)+'%)':'الهدف '+Math.round(tg*100)+'%'} — ${scopeTxt} — ${methTxt(k)}${month&&k==='a'&&MT.avail!=='all'?' — أيام الإنتاج فقط':''}</div><div class="rc-s ${ok?'good':'bad'}">${v==null?'لا يوجد بيانات':ok?'✔ محقق':'أقل من الهدف بـ '+((tg-v)*100).toFixed(1)+' نقطة'}</div>${dl==null?'':`<div class="delta ${dl>=0?'up':'dn'}">${dl>=0?'▲':'▼'} ${Math.abs(dl).toFixed(1)} نقطة عن اليوم السابق</div>`}</div></div>`;};
   const dayAll=R.recs.filter(r=>r.day===d&&!r.excluded&&r.plan>0),day=dayAll.filter(r=>!r.noKpi),au=day.filter(r=>r.auto).length,stopH=dayAll.reduce((s,r)=>s+Math.max(0,r.plan-r.run),0)/60,nrow=S.data.filter(r=>r.day===d&&!(r.x&&r.x.draft)).length;
   const tile=(n,l,go)=>`<div class="tile ${go?'act':''}" ${go?`data-go="${go}" tabindex="0"`:''}><b>${n}</b><span>${l}</span></div>`;
   const legend=KP3.map(([k,t,,col])=>`<span class="lgd ${DB.hide.has(k)?'off':''}" data-lg="${k}"><i style="background:${col}"></i>${t}</span>`).join('');
   const dep=R.dayTable(d).map(r=>`<div class="dcard"><div class="dn">${esc(r.dept)}</div>${KP3.map(([k,t,tg,col])=>{const v=r[k],ok=v!=null&&v>=tg-1e-9;return `<div class="mb"><span>${t}</span><span class="tr"><i style="width:${v==null?0:Math.min(v,1)*100}%;background:${ok?'var(--good)':'var(--bad)'}"></i>${tg<1?`<s class="tg" style="inset-inline-start:${tg*100}%"></s>`:''}</span><b class="${ok?'good':'bad'}">${pcs(v)}</b></div>`;}).join('')}</div>`).join('');
-  const ctl=`<div class="row dashc"><label>الحلقات تعرض</label><span class="seg"><button type="button" class="${month?'pri':''}" data-sc="month">إجمالي ${R.pWord}</button><button type="button" class="${month?'':'pri'}" data-sc="day">اليوم المختار</button></span><label>حساب المصنع</label><select id="dbm"><option value="avg">متوسط الأقسام (وفق البوابة)</option><option value="ratio">مجموع ÷ مجموع للمصنع كله</option><option value="dly">متوسط النسب اليومية (الأقسام ثم المصنع)</option></select></div>`;
+  const ctl=`<div class="row dashc"><label>الحلقات تعرض</label><span class="seg"><button type="button" class="${month?'pri':''}" data-sc="month">إجمالي ${R.pWord}</button><button type="button" class="${month?'':'pri'}" data-sc="day">اليوم المختار</button></span><label>حساب المصنع</label><select id="dbm"><option value="avg">متوسط الأقسام (وفق البوابة)</option><option value="ratio">مجموع ÷ مجموع للمصنع كله</option><option value="dly">متوسط النسب اليومية (الأقسام ثم المصنع)</option></select>${month?`<label>متوسط الأقسام من</label><select id="dbb"><option value="ach">نسب إنجاز الأقسام (القيمة ÷ المستهدف)</option><option value="val">القيم الفعلية للأقسام</option></select><label>مقام التوافر</label><select id="dba"><option value="prod">أيام الإنتاج فقط (وفق البوابة)</option><option value="all">كل أيام العمل المخططة</option></select>`:''}</div>`;
   return ctl+`<div class="dash">${KP3.map(ring).join('')}</div>
    <div class="trk-sum">${tile(day.length,'ماكينة محسوبة اليوم')}${tile(au,'احتُسبت متوقفة تلقائيًا')}${tile(d2(stopH),'ساعات التوقف اليوم — افتح التفاصيل','dt')}${tile(nrow,'صف مسجّل اليوم — افتح الإدخال','entry')}</div>
    <div class="card"><h3>اتجاه المؤشرات خلال ${R.pWord} <span class="muted">— مرّر للتفاصيل، واضغط على أي يوم لاختياره</span></h3><div class="row">${legend}</div><div class="chart" id="trendw"><div id="trend"></div><div class="tip" id="tip" hidden></div></div></div>
@@ -814,7 +818,7 @@ function drawTrend(){const ser=dbSeries(),box=$('#trend');if(!box)return;const d
   svg.onclick=e=>{const i=idx(e);S.settings.selDay=ser[i].d;save();render();};}
 function cu(el){const to=+el.dataset.cu,dec=+(el.dataset.dec||1),suf=el.dataset.suf==null?'%':el.dataset.suf;if(isNaN(to))return;const fmt=v=>v.toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec})+suf;
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt(to);return;}const t0=performance.now(),dur=750;const f=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=fmt(to*e);if(k<1)requestAnimationFrame(f);};requestAnimationFrame(f);}
-function bindDash(){const again=()=>{const y=window.scrollY;render();window.scrollTo(0,y);};$$('[data-sc]').forEach(b=>b.onclick=()=>{DB.scope=b.dataset.sc;again();});const dm=$('#dbm');if(dm){dm.value=MT.method;dm.onchange=e=>{MT.method=e.target.value;again();};}
+function bindDash(){const again=()=>{const y=window.scrollY;render();window.scrollTo(0,y);};$$('[data-sc]').forEach(b=>b.onclick=()=>{DB.scope=b.dataset.sc;again();});const dm=$('#dbm');if(dm){dm.value=MT.method;dm.onchange=e=>{MT.method=e.target.value;again();};}const db=$('#dbb'),da=$('#dba');if(db){db.value=MT.basis;db.disabled=MT.method==='ratio';db.onchange=e=>{MT.basis=e.target.value;again();};}if(da){da.value=MT.avail;da.onchange=e=>{MT.avail=e.target.value;again();};}
   $$('.ring .fg').forEach(c=>{const C=+c.getAttribute('stroke-dasharray');requestAnimationFrame(()=>requestAnimationFrame(()=>{c.style.strokeDashoffset=C*(1-(+c.dataset.f));}));});
   $$('.ring .rv[data-cu]').forEach(cu);drawTrend();
   $$('[data-lg]').forEach(b=>b.onclick=()=>{const k=b.dataset.lg;if(DB.hide.has(k))DB.hide.delete(k);else if(DB.hide.size<2)DB.hide.add(k);b.classList.toggle('off',DB.hide.has(k));drawTrend();});
@@ -2172,21 +2176,21 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const nf=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});
  const stH=(v,t)=>v==null?'':(v>=t-1e-9?`<span class="st-up">▲ +${((v-t)*100).toFixed(1)}</span>`:`<span class="st-dn">▼ ${((v-t)*100).toFixed(1)}</span>`);
  function viewHome(){
-  const mt=R.monthTable(),sum=k=>mt.reduce((s,r)=>s+(+r[k]||0),0),P=mtCalc('avg').plantV;
+  const mt=R.monthTable(),H=mtPlantOf(R),sum=k=>H.depts.reduce((s,r)=>s+(+r[k]||0),0),P=H.plant;
   const defs=[['u','استغلال الطاقة','qty','cap','الكمية الفعلية','الطاقة القصوى'],['p','الأداء OEE','ideal','run','الزمن المثالي','زمن التشغيل'],['a','التوافر OEE','run2','plan','زمن التشغيل','الزمن المخطط']];
-  const rings=defs.map(([k,n,a,b,la,lb])=>{const v=P[k],t=TGT[k],pct=v==null?0:Math.min(100,v*100/(t||1)*(t>=1?1:1));const ok=v!=null&&v>=t-1e-9;
-   return `<div class="hm-k ${ok?'':'bad'}"><div class="ring" style="--v:${v==null?0:Math.min(100,v*100)}" data-t="${v==null?'—':pc(v)}"></div><div><h4>${n}</h4><div class="sub">الهدف ${Math.round(t*100)}% ${stH(v,t)}<br>${la}: <b>${nf(sum(a))}</b><br>${lb}: <b>${nf(sum(b))}</b></div></div></div>`;}).join('');
+  const rings=defs.map(([k,n,a,b,la,lb])=>{const t0=TGT[k],t=(H.ach&&k==='u')?1:t0,v=P[k],pct=v==null?0:Math.min(100,v*100/(t||1)*(t>=1?1:1));const ok=v!=null&&v>=t-1e-9;
+   return `<div class="hm-k ${ok?'':'bad'}"><div class="ring" style="--v:${v==null?0:Math.min(100,v*100)}" data-t="${v==null?'—':pc(v)}"></div><div><h4>${n}</h4><div class="sub">${t!==t0?'نسبة إنجاز الهدف '+Math.round(t0*100)+'%':'الهدف '+Math.round(t*100)+'%'} ${stH(v,t)}<br>${la}: <b>${nf(sum(a))}</b><br>${lb}: <b>${nf(sum(b))}</b></div></div></div>`;}).join('');
   const cell=(r,k,a,b,t)=>`<td class="pct ${cls(r[k],t)}">${pc(r[k])}${stH(r[k],t)}<span class="nm">${nf(r[a])} / ${nf(r[b])}</span></td>`;
-  const tbl=`<div class="tw"><table class="kt"><thead><tr><th>القسم</th><th>استغلال الطاقة (الكمية / الطاقة)</th><th>الأداء (مثالي / تشغيل)</th><th>التوافر (تشغيل / مخطط)</th></tr></thead><tbody>${mt.map(r=>`<tr><td class="dn">${esc(r.dept)}</td>${cell(r,'u','qty','cap',TGT.u)}${cell(r,'p','ideal','run',TGT.p)}${cell(r,'a','run2','plan',TGT.a)}</tr>`).join('')}</tbody></table></div>`;
+  const tbl=`<div class="tw"><table class="kt"><thead><tr><th>القسم</th><th>استغلال الطاقة (الكمية / الطاقة)</th><th>الأداء (مثالي / تشغيل)</th><th>التوافر (تشغيل / مخطط)</th></tr></thead><tbody>${H.depts.map(r=>`<tr><td class="dn">${esc(r.dept)}</td>${cell(r,'u','qty','cap',TGT.u)}${cell(r,'p','ideal','run',TGT.p)}${cell(r,'a','run2','plan',TGT.a)}</tr>`).join('')}</tbody></table></div>`;
   const hs=health(),au=R.autoList.filter(r=>!r.noKpi);
   const al=[...hs.map(esc),...(au.length?[`⏸ ${au.length} حالة توقف تلقائي (ماكينة غير مسجلة في Data) خلال ${R.pWord}`]:[])];
   const links=[['entry','تسجيل البيانات'],['kpi','مؤشرات الأداء'],['dt','ساعات التوقف'],['map','مراكز العمل'],['data','استيراد البيانات']].filter(l=>tabAllowed(l[0])).map(l=>`<button data-go="${l[0]}">${l[1]}</button>`).join('');
-  return `<div class="hm-rings">${rings}</div>
+  return `<div class="row" id="hmopt"><label>مقام التوافر</label><select id="hma"><option value="prod">أيام الإنتاج فقط (وفق البوابة)</option><option value="all">كل أيام العمل المخططة</option></select><label>استغلال المصنع</label><select id="hmb"><option value="ach">نسبة إنجاز الهدف (متوسط القسم ÷ 85%) — وفق البوابة</option><option value="val">متوسط القيم الفعلية للأقسام</option></select><span class="muted">كل أرقام ومقارنات الصفحة تتبع هذين الاختيارين</span></div><div class="hm-rings">${rings}</div>
    <div class="card"><h3>الأقسام — ${esc(R.pLabel)} <span class="muted" style="font-weight:400;font-size:12.5px">(الرقم تحت كل نسبة = القيمتان المحسوب منهما)</span></h3>${mt.length?tbl:'<p class="muted">لا توجد بيانات في هذه الفترة.</p>'}</div>
    <div class="grid2"><div class="card"><h3>تنبيهات</h3>${al.length?`<ul class="hm-al">${al.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="muted">✔ لا توجد تنبيهات</p>'}</div>
    <div class="card"><h3>اختصارات</h3><div class="hm-links">${links}</div></div></div>`;
  }
- function bindHome(){$$('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;render();});}
+ function bindHome(){$$('[data-go]').forEach(b=>b.onclick=()=>{tab=b.dataset.go;render();});const a=$('#hma'),b=$('#hmb');if(a){a.value=MT.avail;a.onchange=e=>{MT.avail=e.target.value;render();};}if(b){b.value=MT.basis;b.onchange=e=>{MT.basis=e.target.value;render();};}}
  TABS.unshift(['home','الرئيسية',viewHome,bindHome]);
  TABS.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
  tab='home';
@@ -2380,13 +2384,13 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  function bindRpt(){$('#rpPrint').onclick=()=>window.print();$('#rpNote').oninput=e=>LSs('jv_rc_'+R.pLabel,e.target.value);}
  /* ---------- trends + Pareto + quality card on home ---------- */
  const addM=(ser,k)=>{const d=K.serToDate(ser);return Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,d.getUTCDate())/86400000)+25569;};
- function plantFor(a,b){const S2=Object.assign({},S,{settings:Object.assign({},S.settings,{kpiFrom:a,kpiTo:b})});const R2=K.compute(S2),mt=R2.monthTable(),has=mt.some(r=>r.u!=null||r.p!=null||r.a!=null),mean=k=>{const v=mt.map(r=>r[k]).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;};return {u:mean('u'),p:mean('p'),a:mean('a'),mt,has};}
+ function plantFor(a,b){const S2=Object.assign({},S,{settings:Object.assign({},S.settings,{kpiFrom:a,kpiTo:b})});const R2=K.compute(S2),H2=mtPlantOf(R2),mt=H2.depts,has=mt.some(r=>r.u!=null||r.p!=null||r.a!=null);return {u:H2.plant.u,p:H2.plant.p,a:H2.plant.a,mt,has,ach:H2.ach};}
  function homeExtras(){if(tab!=='home')return;const v=document.getElementById('view');if(!v||v.querySelector('[data-hx]'))return;
   const F=R.pFrom,T=R.pTo,len=T-F+1;const pv=R.pIsMonth?(()=>{const a=addM(F,-1);return [a,K.eomonth(a)];})():[F-len,F-1];const ly=R.pIsMonth?(()=>{const a=addM(F,-12);return [a,K.eomonth(a)];})():[addM(F,-12),addM(T,-12)];
   const cur=plantFor(F,T),p1=plantFor(pv[0],pv[1]),p2=plantFor(ly[0],ly[1]);
   const dl=(a,b)=>a==null||b==null?'':`<span class="d ${a>=b?'up':'dn2'}">${a>=b?'▲ +':'▼ '}${((a-b)*100).toFixed(1)} نقطة</span>`;
   const cellT=(a,b)=>`<td>${a==null?'—':pc(a)}${dl(b,a)}</td>`;
-  const kp=[['u','استغلال الطاقة'],['p','الأداء'],['a','التوافر']];
+  const kp=[['u','استغلال الطاقة'+(MT.basis==='ach'?' (نسبة إنجاز)':'')],['p','الأداء'],['a','التوافر'+(MT.avail==='all'?'':' (أيام الإنتاج)')]];
   const tbl=`<div class="tw"><table class="kt trd"><thead><tr><th>المؤشر (متوسط الأقسام)</th><th>الفترة الحالية<br><small>${iso(F)} → ${iso(T)}</small></th><th>الفترة السابقة<br><small>${iso(pv[0])} → ${iso(pv[1])}</small></th><th>نفس الفترة السنة الماضية<br><small>${iso(ly[0])} → ${iso(ly[1])}</small></th></tr></thead><tbody>${kp.map(([k,n])=>`<tr><td class="dn">${n}</td><td>${pc(cur[k])}</td>${p1.has?cellT(p1[k],cur[k]).replace('class="d','class="d'):'<td>لا توجد بيانات</td>'}${p2.has?cellT(p2[k],cur[k]):'<td>لا توجد بيانات</td>'}</tr>`).join('')}</tbody></table></div><p class="muted">الأسهم في عمودي المقارنة بتبين فرق الفترة الحالية عن الفترة المقارنة (▲ الحالية أحسن).</p>`;
   const dt=cur.mt.map(r=>{const q=p1.mt.find(x=>x.dept===r.dept)||{};return `<tr><td class="dn">${esc(r.dept)}</td>${kp.map(([k])=>`<td class="${cls(r[k],TGT[k])}">${pc(r[k])}${p1.has&&r[k]!=null&&q[k]!=null?`<span class="d ${r[k]>=q[k]?'up':'dn2'}">${r[k]>=q[k]?'▲ +':'▼ '}${((r[k]-q[k])*100).toFixed(1)}</span>`:''}</td>`).join('')}</tr>`;}).join('');
   const ts=topStops(10),tot=ts.reduce((s,x)=>s+x.v,0),allv=(()=>{let s=0;R.recs.forEach(r=>{if(r.plan>0&&!r.excluded&&!r.noKpi)s+=Math.max(0,r.plan-Math.max(0,r.run));});return s;})();let acc=0;const mx=ts.length?ts[0].v:1;
@@ -2699,7 +2703,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v25-20261202095000';window.__BUILD=BUILD;
+ const BUILD='v26-20261202100000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
