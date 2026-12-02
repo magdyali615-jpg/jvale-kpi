@@ -14,7 +14,7 @@ export function decide(old, fs) { // old = decrypted snapshot, fs = {rows, cfg, 
     if (oldDocs[k] === fsDocs[k]) continue;
     // snapshot differs from Firestore: only OK if the snapshot copy is exactly what was last synced (untouched local copy)
     if (base[k] !== undefined && hash(oldDocs[k]) !== base[k]) return { action: 'abort', reason: 'snapshot ' + k + ' has changes not in Firestore' };
-    if (k[0] === 'd' && len(fsDocs[k]) >= 0 && len(oldDocs[k]) >= 0 && len(fsDocs[k]) < len(oldDocs[k])) return { action: 'abort', reason: k + ' has fewer entries in Firestore than in snapshot' };
+    if (k[0] === 'd' && !accept.includes(k) && len(fsDocs[k]) >= 0 && len(oldDocs[k]) >= 0 && len(fsDocs[k]) < len(oldDocs[k])) return { action: 'abort', reason: k + ' has fewer entries in Firestore than in snapshot' };
     changed.push(k);
   }
   for (const k of Object.keys(fsDocs)) if (!(k in oldDocs)) changed.push(k);
