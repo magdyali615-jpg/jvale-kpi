@@ -29,7 +29,6 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           ACCEPT_DECREASE: ${{ github.event.inputs.accept_decrease }}
-          ACCEPT_DECREASE: ${{ github.event.inputs.accept_decrease }}
         run: node .github/scripts/snapshot-sync.mjs
       - name: Commit if changed
         run: |
