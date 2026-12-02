@@ -2024,7 +2024,7 @@ async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;
     const pm=window.__perm||(()=>false);
     const A=window.__any;
     if(A('entry','data','bk')){for(const [day,rows] of by){const j=JSON.stringify(rows);if(CLOUD.rows.get(day)!==j){await CLOUD.db.doc('rows/d'+day).set({day,n:rows.length,j});CLOUD.rows.set(day,j);}}
-    for(const day of [...CLOUD.rows.keys()])if(!by.has(day)){await CLOUD.db.doc('rows/d'+day).delete();CLOUD.rows.delete(day);}}
+    for(const day of [...CLOUD.rows.keys()])if(!by.has(day)&&CLOUD.rows.get(day)!=='[]'){await CLOUD.db.doc('rows/d'+day).set({day,n:1,j:'[]'});CLOUD.rows.set(day,'[]');}}
     if(A('map','set','tg','data','bk','lock')){const cj=sharedCfg();if(cj!==CLOUD.cfg){await CLOUD.db.doc('cfg/main').set({j:cj});CLOUD.cfg=cj;}}
     if(A('close','bk')){const kj=JSON.stringify(S.closedD||{});if(kj!==CLOUD.closed){await CLOUD.db.doc('cfg/closed').set({j:kj});CLOUD.closed=kj;}}
     if(A('planEdit','bk')){const pj=sharedPlan();if(pj!==CLOUD.plan){await CLOUD.db.doc('cfg/plan').set({j:pj});CLOUD.plan=pj;}}
@@ -2703,7 +2703,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v28-20261202135744';window.__BUILD=BUILD;
+ const BUILD='v29-20261202141104';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
