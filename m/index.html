@@ -232,7 +232,7 @@ table.kt th.srt{cursor:pointer;user-select:none}table.kt th.srt::after{content:'
 .rl-chip{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;font-weight:700}
 /* ===== mobile layer (phones) ===== */
 @media(max-width:700px){
- html,body{overflow-x:hidden;max-width:100vw}
+ html,body{overflow-x:clip;max-width:100vw}
  main,#view{max-width:100vw;min-width:0}
  #view table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;white-space:nowrap}
  #view .card,#view .grid2,#view .grid3{min-width:0;max-width:100%}
@@ -259,7 +259,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top))}
 button,select,input,.tab{min-height:40px}input,select,textarea{font-size:16px!important}
 main{padding:10px 10px 90px!important}.card{overflow-x:auto}table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .mbox{width:96vw!important;max-width:96vw!important}
-</style></head><body>
+</style><style id="mfix">@media(max-width:700px){html,body{overflow-x:clip!important}.fmm{inset-inline-end:auto!important;inset-inline-start:0!important;max-width:calc(100vw - 24px);min-width:200px}#tabs{touch-action:pan-x pan-y;overscroll-behavior-x:contain}body{overscroll-behavior-y:auto!important}}</style><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});}</script></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
 <script type="text/plain" id="xlsrc">/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
