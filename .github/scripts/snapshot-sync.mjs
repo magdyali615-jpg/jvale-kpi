@@ -1,0 +1,34 @@
+// Reads Firestore (rows/*, cfg/*) with a service account and refreshes snapshot.enc.json only if something changed.
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import admin from 'firebase-admin';
+import { decide } from './guard.mjs';
+
+const KEY = Buffer.from('QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VLc=', 'base64'); // same key the site already embeds
+const FILE = 'snapshot.enc.json';
+const hash = s => { s = String(s == null ? '' : s); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return s.length + '.' + h.toString(16); };
+const dec = txt => { const o = JSON.parse(txt); const ct = Buffer.from(o.ct, 'base64'); const d = crypto.createDecipheriv('aes-256-gcm', KEY, Buffer.from(o.iv, 'base64')); d.setAuthTag(ct.subarray(-16)); let raw = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]); if (o.z) raw = zlib.gunzipSync(raw); return JSON.parse(raw.toString('utf8')); };
+const enc = obj => { const raw = zlib.gzipSync(Buffer.from(JSON.stringify(obj), 'utf8')); const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', KEY, iv); const ct = Buffer.concat([c.update(raw), c.final(), c.getAuthTag()]); return JSON.stringify({ v: 1, z: 1, iv: iv.toString('base64'), ct: ct.toString('base64') }); };
+
+admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+const db = admin.firestore();
+const old = dec(fs.readFileSync(FILE, 'utf8'));
+
+const rows = {};
+(await db.collection('rows').get()).forEach(d => { const j = (d.data() || {}).j; if (typeof j === 'string') rows['d' + d.id.replace(/^d/, '')] = j; });
+const g = async p => { const s = await db.doc(p).get(); return s.exists ? (s.data() || {}).j : null; };
+const cfg = await g('cfg/main'), closed = await g('cfg/closed'), plan = await g('cfg/plan'), audit = await g('cfg/audit');
+
+// safety: guard decides write / no-op / abort (never overwrites emergency edits or data Firestore lacks)
+const verdict = decide(old, { rows, cfg, closed, plan, audit });
+if (verdict.action === 'abort') { console.error('ABORT, nothing written:', verdict.reason); process.exit(1); }
+if (verdict.action === 'noop') { console.log('No change, nothing written.'); process.exit(0); }
+console.log('Will update:', verdict.changed.join(','));
+
+const base = {};
+for (const [k, j] of Object.entries(rows)) base[k] = hash(j);
+base['cfg:main'] = hash(cfg); base['cfg:closed'] = hash(closed); base['cfg:plan'] = hash(plan); base['cfg:audit'] = hash(audit);
+const next = { v: 1, ts: Date.now(), mode: 'normal', rows, cfg, closed, plan, audit, acc: old.acc, base, edits: {}, synced: Object.assign({}, base) };
+fs.writeFileSync(FILE, enc(next));
+console.log('Snapshot updated.');
