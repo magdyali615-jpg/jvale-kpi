@@ -1,5 +1,7 @@
 name: Firebase to GitHub snapshot sync
 on:
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch: {}
 concurrency:
   group: snapshot-sync
