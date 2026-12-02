@@ -2370,18 +2370,18 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   ${c.filter(x=>x.n).map(x=>`<div class="card"><h3>${x.t} (${x.n})</h3>${x.hint?`<p class="muted">${x.hint}</p>`:''}<ul class="lst">${x.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>${x.n>x.items.length?`<p class="muted">… و${x.n-x.items.length} غيرها</p>`:''}</div>`).join('')}`;}
  /* ---------- printable report ---------- */
  function topStops(n){const m=new Map();R.recs.forEach(r=>{if(!(r.plan>0)||r.excluded||r.noKpi)return;const s=Math.max(0,r.plan-Math.max(0,r.run));let a=m.get(r.wc);if(!a)m.set(r.wc,a={wc:r.wc,dept:r.dept,v:0});a.v+=s;});return [...m.values()].filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,n);}
- function viewRpt(){const mt=R.monthTable(),P=mtCalc('avg').plantV,sum=k=>mt.reduce((s,r)=>s+(+r[k]||0),0),ts=topStops(5),key='jv_rc_'+R.pLabel,note=LSg(key)||'';
+ function viewRpt(){const H=mtPlantOf(R),mt=H.depts,P=H.plant,tg=k=>(H.ach&&k==='u')?1:TGT[k],sum=k=>mt.reduce((s,r)=>s+(+r[k]||0),0),ts=topStops(5),key='jv_rc_'+R.pLabel,note=LSg(key)||'';
   const st=(v,t)=>v==null?'':(v>=t-1e-9?'<span class="st-up">▲ +'+((v-t)*100).toFixed(1)+'</span>':'<span class="st-dn">▼ '+((v-t)*100).toFixed(1)+'</span>');
-  const kg=[['u','استغلال الطاقة','qty','cap'],['p','الأداء OEE','ideal','run'],['a','التوافر OEE','run2','plan']].map(([k,n,a,b])=>`<div><span>${n}</span><b class="${cls(P[k],TGT[k])}">${pc(P[k])}</b>الهدف ${Math.round(TGT[k]*100)}% ${st(P[k],TGT[k])}<br><small>${nf(sum(a))} / ${nf(sum(b))}</small></div>`).join('');
+  const kg=[['u','استغلال الطاقة','qty','cap'],['p','الأداء OEE','ideal','run'],['a','التوافر OEE','run2','plan']].map(([k,n,a,b])=>`<div><span>${n}</span><b class="${cls(P[k],tg(k))}">${pc(P[k])}</b>${tg(k)!==TGT[k]?'نسبة إنجاز الهدف '+Math.round(TGT[k]*100)+'%':'الهدف '+Math.round(TGT[k]*100)+'%'} ${st(P[k],tg(k))}<br><small>${nf(sum(a))} / ${nf(sum(b))}</small></div>`).join('');
   const cell=(r,k,a,b)=>`<td class="pct ${cls(r[k],TGT[k])}">${pc(r[k])}${st(r[k],TGT[k])}<span class="nm">${nf(r[a])} / ${nf(r[b])}</span></td>`;
   const mx=ts.length?ts[0].v:1;
-  return `<div class="card noprint"><div class="row"><b>تقرير الفترة جاهز للطباعة أو الحفظ PDF</b><button class="pri" id="rpPrint">🖨 طباعة / حفظ PDF</button><span class="muted">اضغط طباعة واختار "Save as PDF". الفترة بتتغير من الشريط اللي فوق. الملاحظات بتتحفظ للفترة دي.</span></div></div>
+  return `<div class="card noprint"><div class="row"><b>تقرير الفترة جاهز للطباعة أو الحفظ PDF</b><button class="pri" id="rpPrint">🖨 طباعة / حفظ PDF</button><label>مقام التوافر</label><select id="rpa"><option value="prod">أيام الإنتاج فقط (وفق البوابة)</option><option value="all">كل أيام العمل المخططة</option></select><label>استغلال المصنع</label><select id="rpb"><option value="ach">نسبة إنجاز الهدف (وفق البوابة)</option><option value="val">متوسط القيم الفعلية للأقسام</option></select><span class="muted">اضغط طباعة واختار "Save as PDF". الفترة بتتغير من الشريط اللي فوق. الملاحظات بتتحفظ للفترة دي.</span></div></div>
   <div class="prt" id="rptArea"><h2>Jvale | تقرير مؤشرات الأداء الصناعي (OEE)</h2><div class="sb">الفترة: ${iso(R.pFrom)} → ${iso(R.pTo)} — تاريخ الإصدار ${new Date().toLocaleDateString('en-GB')}</div>
    <div class="kg">${kg}</div>
    <h4>الأقسام (النسبة وتحتها الرقمين المحسوب منهما)</h4><div class="tw"><table class="kt"><thead><tr><th>القسم</th><th>استغلال الطاقة (الكمية / الطاقة)</th><th>الأداء (مثالي / تشغيل)</th><th>التوافر (تشغيل / مخطط)</th></tr></thead><tbody>${mt.map(r=>`<tr><td class="dn">${esc(r.dept)}</td>${cell(r,'u','qty','cap')}${cell(r,'p','ideal','run')}${cell(r,'a','run2','plan')}</tr>`).join('')}</tbody></table></div>
    <h4>أكثر 5 مراكز عمل توقفًا</h4>${ts.length?ts.map(x=>`<div class="pa"><span class="n">${esc(x.wc)} <small class="muted">${esc(x.dept||'')}</small></span><span class="bar2"><i style="width:${x.v/mx*100}%"></i></span><span class="v">${nf(x.v/60)} ساعة</span></div>`).join(''):'<p class="muted">لا توجد توقفات</p>'}
    <h4>ملاحظات</h4><textarea id="rpNote" placeholder="اكتب ملاحظاتك على الفترة هنا...">${esc(note)}</textarea></div>`;}
- function bindRpt(){$('#rpPrint').onclick=()=>window.print();$('#rpNote').oninput=e=>LSs('jv_rc_'+R.pLabel,e.target.value);}
+ function bindRpt(){const a=$('#rpa'),b=$('#rpb');if(a){a.value=MT.avail;a.onchange=e=>{MT.avail=e.target.value;render();};}if(b){b.value=MT.basis;b.onchange=e=>{MT.basis=e.target.value;render();};}$('#rpPrint').onclick=()=>window.print();$('#rpNote').oninput=e=>LSs('jv_rc_'+R.pLabel,e.target.value);}
  /* ---------- trends + Pareto + quality card on home ---------- */
  const addM=(ser,k)=>{const d=K.serToDate(ser);return Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,d.getUTCDate())/86400000)+25569;};
  function plantFor(a,b){const S2=Object.assign({},S,{settings:Object.assign({},S.settings,{kpiFrom:a,kpiTo:b})});const R2=K.compute(S2),H2=mtPlantOf(R2),mt=H2.depts,has=mt.some(r=>r.u!=null||r.p!=null||r.a!=null);return {u:H2.plant.u,p:H2.plant.p,a:H2.plant.a,mt,has,ach:H2.ach};}
@@ -2703,7 +2703,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v26-20261202100000';window.__BUILD=BUILD;
+ const BUILD='v27-20261202101200';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
