@@ -1622,13 +1622,27 @@ function fillCloseMonths(){const R_=clRange(),mm=new Map();
   S.data.forEach(r=>{if((r.x&&r.x.draft)||r.day==null)return;const f=calFirst(r.day);if(!mm.has(f))mm.set(f,0);if(deptOfN(K.norm(r.wc))===CL.dept&&!isStop(r)&&K.norm(r.prod))mm.set(f,mm.get(f)+1);});
   if(!mm.has(R_.mo))mm.set(R_.mo,0);if(!mm.has(R_.cur))mm.set(R_.cur,0);
   const sel=$('#cmon');if(sel)sel.innerHTML=[...mm.entries()].sort((a,b)=>b[0]-a[0]).map(([f,n])=>`<option value="${f}" ${f===R_.mo?'selected':''}>${iso(f).slice(0,7)} — ${n} بند${f===R_.cur?' (الشهر الحالي)':''}</option>`).join('');}
-function closeItems(){const {f,t}=clRange();
+function ordInfo(){const p=(S.plan&&Array.isArray(S.plan.lines))?S.plan:{files:[],lines:[]},fm=new Map((p.files||[]).map(f=>[f.id,f])),sd=p.ordAt||{},byId=new Map(),byName=new Map();
+ p.lines.forEach(l=>{if(l.arch)return;const f=fm.get(l.f),ms=sd[l.order]||(f&&f.at)||0;const o={order:l.order,q:+l.q||0,ms:ms};byId.set(l.id,o);const k=K.norm(l.name);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(o);});
+ return {byId:byId,byName:byName};}
+ const oDate=ms=>{try{return new Date(ms).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'});}catch(e){return '—';}};
+ const oCard=o=>`<div style="display:inline-flex;flex-direction:column;gap:0;border:1px solid currentColor;border-radius:8px;padding:2px 6px;margin:1px 0;font-size:11px;line-height:1.3;white-space:nowrap"><b style="font-size:11.5px">${esc(o.order)}</b><span style="opacity:.85">رفع ${o.ms?oDate(o.ms):'—'}</span><span style="opacity:.85">خطة ${r2(o.q)}</span></div>`;
+ function ordCards(it,OI){const by=new Map();(it.links||new Set()).forEach(id=>{const L=OI.byId.get(id);if(!L)return;const o=by.get(L.order)||{order:L.order,q:0,ms:L.ms};o.q+=L.q;if(!o.ms||(L.ms&&L.ms<o.ms))o.ms=L.ms;by.set(L.order,o);});
+  const arr=[...by.values()].sort((a,b)=>(a.ms||9e15)-(b.ms||9e15)||a.order.localeCompare(b.order));
+  if(!arr.length){const nm=OI.byName.get(it.root)||[],orders=[...new Set(nm.map(x=>x.order))];let hint='';
+   if(orders.length===1){const x=nm.filter(y=>y.order===orders[0]);hint=`<div style="font-size:10px;opacity:.7">تشابه اسم: ${esc(orders[0])} · ${oDate(x[0].ms)}</div>`;}
+   else if(orders.length>1){hint=`<div style="font-size:10px;opacity:.7" title="${esc(orders.join(' · '))}">تشابه اسم: ${orders.length} أوردر</div>`;}
+   return `<span style="opacity:.55;font-size:11px">بدون أوردر</span>${hint}`;}
+  const shown=arr.slice(0,3).map(oCard).join('');
+  const rest=arr.length>3?`<div style="font-size:10px;opacity:.7" title="${esc(arr.slice(3).map(o=>o.order).join(' · '))}">+${arr.length-3} أوردر</div>`:'';
+  return `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:1px">${shown}${rest}</div>`;}
+ function closeItems(){const {f,t}=clRange();
   const rows=S.data.filter(r=>!(r.x&&r.x.draft)&&r.day>=f&&r.day<=t&&deptOfN(K.norm(r.wc))===CL.dept&&!isStop(r)&&K.norm(r.prod));
   const cl=clusterNames([...new Set(rows.map(r=>K.norm(r.prod)))],simThr()),canon=new Map(),m=new Map();
   rows.forEach(r=>{const root=cl.get(K.norm(r.prod));if(!canon.has(root))canon.set(root,new Map());const c=canon.get(root),p=r.prod.trim();c.set(p,(c.get(p)||0)+1);});
   const nameOf=root=>[...canon.get(root).entries()].sort((a,b)=>b[1]-a[1])[0][0];
   for(const r of rows){const root=cl.get(K.norm(r.prod)),wn=K.norm(r.wc),k=r.day+'|'+wn+'|'+root;let it=m.get(k);if(!it){it={day:r.day,wc:r.wc,wn,keys:new Set(),variants:new Set(),qty:0,hrs:0,root,name:nameOf(root)};m.set(k,it);}
-    it.keys.add(K.norm(r.prod));it.variants.add(r.prod.trim());it.qty+=+r.qty||0;it.hrs+=+r.hrs||0;}
+    it.keys.add(K.norm(r.prod));it.variants.add(r.prod.trim());it.qty+=+r.qty||0;it.hrs+=+r.hrs||0;const _pl=(r.x&&r.x.plan&&r.x.plan.l)||'';if(_pl){(it.links||(it.links=new Set())).add(_pl);}else{it.nolink=(it.nolink||0)+1;}}
   const mk=String(f);S.closedD=S.closedD||{};const ent=S.closedD[mk]||[];
   return [...m.values()].map(it=>{const e=ent.find(x=>x.day===it.day&&x.wn===it.wn&&x.keys.some(k=>it.keys.has(k)));const cq=e?(+e.q||0):0,tot=e&&e.tot!=null?+e.tot:cq,rem=it.qty-cq;it.ent=e;it.cq=cq;it.rem=Math.max(0,rem);it.held=cq>0?Math.max(0,tot-cq):0;it.newq=cq>0?Math.max(0,it.qty-tot):0;it.reason=(e&&e.reason)||'';it.status=cq<=0.0001?'open':rem>0.0001?'partial':'done';return it;})
     .sort((a,b)=>a.day-b.day||a.wc.localeCompare(b.wc)||a.name.localeCompare(b.name));}
@@ -1642,7 +1656,7 @@ function viewClose(){return `<div class="card hotc"><h3 style="margin-top:0">ا�
   <div id="cdays" class="dbar"></div><div id="csum" class="hs ok"></div>
   <div class="bar"><button id="ccp">نسخ البنود غير المُصنَّعة (اليوم / مركز العمل / الصنف / الكمية)</button><button id="call">تصنيع البنود المعروضة</button><button id="cun">إلغاء تحديد المعروض</button><button id="cfold">طيّ الكل</button><button id="cunfold">فتح الكل</button></div>
   <div id="clist"></div></div>`;}
-function drawClose(){fillCloseMonths();const all=closeItems();CL.all=all;const days=[...new Set(all.map(i=>i.day))].sort((a,b)=>a-b);
+function drawClose(){fillCloseMonths();const all=closeItems();CL.all=all;const OI=ordInfo();const days=[...new Set(all.map(i=>i.day))].sort((a,b)=>a-b);
   if(CL.day==null||!days.includes(CL.day))CL.day=days.length?days[days.length-1]:null;
   const wcs=[...new Set(all.map(i=>i.wc))].sort();if(CL.wc&&!wcs.includes(CL.wc))CL.wc='';
   $('#cwc').innerHTML='<option value="">كل مراكز العمل</option>'+wcs.map(w=>`<option ${w===CL.wc?'selected':''}>${esc(w)}</option>`).join('');
@@ -1654,7 +1668,7 @@ function drawClose(){fillCloseMonths();const all=closeItems();CL.all=all;const d
   const stOk=i=>!CL.status||(CL.status==='todo'?i.status!=='done':i.status===CL.status);
   const shown=all.filter(i=>inPeriod(i)&&pass(i)&&stOk(i));CL.shown=shown;const inScope=all.filter(i=>inPeriod(i)&&pass(i));
   const cnt=s=>inScope.filter(i=>i.status===s).length;
-  $('#csum').innerHTML=`المعروض: ${inScope.length} بند — ✔ تم تصنيعه ${cnt('done')} — ⚠ مُصنَّع جزئيًا / كمية جديدة ${cnt('partial')} — بعد ${cnt('open')}${CL.status?` — <span class="muted">(الجدول تحت يعرض ${shown.length} حسب فلتر الحالة)</span>`:''}`;
+  $('#csum').innerHTML=`المعروض: ${inScope.length} بند — ✔ تم تصنيعه ${cnt('done')} — ⚠ مُصنَّع جزئيًا / كمية جديدة ${cnt('partial')} — بعد ${cnt('open')} — <span class="muted">بدون أوردر ${inScope.filter(i=>!i.links||!i.links.size).length}</span>${CL.status?` — <span class="muted">(الجدول تحت يعرض ${shown.length} حسب فلتر الحالة)</span>`:''}`;
   $('#cdays').style.display=CL.bar?'flex':'none';
   $('#cdays').innerHTML=days.map(d=>{const it=all.filter(i=>i.day===d&&(!CL.wc||i.wc===CL.wc)),dn=it.filter(i=>i.status==='done').length,c=dn===it.length?'done':dn?'part':'none';return `<button class="dchip ${c} ${d===CL.day&&CL.mode==='day'?'sel':''}" data-d="${d}">${iso(d).slice(5)} <b>${dn}/${it.length}</b></button>`;}).join('')||'<span class="muted">لا يوجد أيام</span>';
   $$('#cdays [data-d]').forEach(b=>b.onclick=()=>{CL.mode='day';CL.day=+b.dataset.d;$('#cmode').value='day';drawClose();});
@@ -1663,8 +1677,8 @@ function drawClose(){fillCloseMonths();const all=closeItems();CL.all=all;const d
   const groups=new Map();let n=0,more=0;for(const i of (CL.group==='prod'?shown.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar')||a.day-b.day||a.wc.localeCompare(b.wc)):shown)){const k=key(i);if(!groups.has(k))groups.set(k,{label:lab(i),all:[],show:[]});const g=groups.get(k);g.all.push(i);if(n<CL.limit){g.show.push(i);n++;}else more++;}
   const gl=[...groups.entries()],gcols=CL.group==='flat'?0:1;let h='';
   gl.forEach(([k,g],gi)=>{const done=g.all.filter(i=>i.status==='done').length,key2=CL.group+'|'+k,open=CL.opened.has(key2)?CL.opened.get(key2):(CL.group==='flat'||gl.length===1);
-    const body=g.show.length?`<div class="tw"><table class="kt"><thead><tr><th>تم تصنيعه</th>${CL.group!=='day'?'<th>التاريخ</th>':''}${CL.group!=='wc'?'<th>مركز العمل</th>':''}<th>الصنف</th><th>الكمية</th><th>المُصنَّع</th><th>المتبقي</th><th>الحالة</th><th>السبب / ملاحظة</th><th></th></tr></thead><tbody>${g.show.map(i=>`<tr class="${i.status==='done'?'dn2':i.status==='partial'?'bd':''}"><td><input type="checkbox" data-i="${CL.all.indexOf(i)}" ${i.status==='done'?'checked':''}></td>${CL.group!=='day'?`<td>${iso(i.day)}</td>`:''}${CL.group!=='wc'?`<td class="dn">${esc(i.wc)}</td>`:''}
-      <td class="dn">${esc(i.name)}${i.variants.size>1?` <span class="muted" title="${esc([...i.variants].join(' | '))}">(+${i.variants.size-1})</span>`:''}</td><td><b>${r2(i.qty)}</b></td><td>${i.ent?r2(i.ent.q):0}</td><td>${r2(i.rem)}</td><td>${i.status==='done'?'✔ تم تصنيعه':i.status==='partial'?`⚠ مُصنَّع جزئيًا ${r2(i.cq)} من ${r2(i.qty)}${i.newq>0.0001?` <span class="muted">(منها كمية جديدة ${r2(i.newq)})</span>`:''}`:'لم يُصنَّع بعد'}</td><td class="rsn" title="${esc(i.reason)}">${i.reason?esc(i.reason):'<span class="muted">—</span>'}</td><td><button class="mini" data-ed="${CL.all.indexOf(i)}">تصنيع بكمية…</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">(لم يتم عرض بقية الصفوف — زد عدد الصفوف)</p>';
+    const body=g.show.length?`<div class="tw"><table class="kt"><thead><tr><th>تم تصنيعه</th>${CL.group!=='day'?'<th>التاريخ</th>':''}${CL.group!=='wc'?'<th>مركز العمل</th>':''}<th>الصنف</th><th>الأوردر</th><th>الكمية</th><th>المُصنَّع</th><th>المتبقي</th><th>الحالة</th><th>السبب / ملاحظة</th><th></th></tr></thead><tbody>${g.show.map(i=>`<tr class="${i.status==='done'?'dn2':i.status==='partial'?'bd':''}"><td><input type="checkbox" data-i="${CL.all.indexOf(i)}" ${i.status==='done'?'checked':''}></td>${CL.group!=='day'?`<td>${iso(i.day)}</td>`:''}${CL.group!=='wc'?`<td class="dn">${esc(i.wc)}</td>`:''}
+      <td class="dn">${esc(i.name)}${i.variants.size>1?` <span class="muted" title="${esc([...i.variants].join(' | '))}">(+${i.variants.size-1})</span>`:''}</td><td>${ordCards(i,OI)}</td><td><b>${r2(i.qty)}</b></td><td>${i.ent?r2(i.ent.q):0}</td><td>${r2(i.rem)}</td><td>${i.status==='done'?'✔ تم تصنيعه':i.status==='partial'?`⚠ مُصنَّع جزئيًا ${r2(i.cq)} من ${r2(i.qty)}${i.newq>0.0001?` <span class="muted">(منها كمية جديدة ${r2(i.newq)})</span>`:''}`:'لم يُصنَّع بعد'}</td><td class="rsn" title="${esc(i.reason)}">${i.reason?esc(i.reason):'<span class="muted">—</span>'}</td><td><button class="mini" data-ed="${CL.all.indexOf(i)}">تصنيع بكمية…</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">(لم يتم عرض بقية الصفوف — زد عدد الصفوف)</p>';
     h+=CL.group==='flat'?body:`<details class="chk ${done===g.all.length?'ok':'info'}" data-gk="${esc(key2)}" ${open?'open':''}><summary><b>${esc(g.label)}</b>${CL.group==='prod'?` — يدخل على <b>${(pwc.get(k)||new Map()).size}</b> مركز عمل`:''} — ${g.all.length} بند — ✔ ${done}/${g.all.length} <button class="mini" data-gm="${gi}">تحديد المجموعة</button></summary>${CL.group==='prod'?`<p class="muted">مراكز العمل: ${[...(pwc.get(k)||new Map()).values()].sort().map(esc).join(' ، ')}</p>`:''}${body}</details>`;});
   $('#clist').innerHTML=(h||'<p class="muted">لا توجد بنود وفق الفلاتر المحددة</p>')+(more?`<div class="row"><span class="muted">عُرضت ${n} من ${shown.length}</span><button id="cmore" class="pri">عرض ${Math.min(CL.limit,more)} أيضًا</button></div>`:'');
   CL.groups=gl.map(([k,g])=>g.all);
@@ -1681,7 +1695,7 @@ function setClosedQ(it,q,reason){const mk=clRange().key;S.closedD=S.closedD||{};
   if(q<=0&&!r){if(i>=0)ent.splice(i,1);}else{const o={day:it.day,wn:it.wn,wc:it.wc,keys:i>=0?[...new Set(ent[i].keys.concat([...it.keys]))]:[...it.keys],q:q,tot:it.qty,name:it.name,at:Date.now(),reason:full?'':r};if(i>=0)ent[i]=o;else ent.push(o);}save();}
 function openCloseDlg(it){if(!it||$('#cdlg'))return;const tot=it.qty,cur=it.cq>0?it.cq:0,REAS=['قيد التصنيع / لم يكتمل','في انتظار فحص الجودة','مرفوض / عيوب','لم يُسلَّم للمخزن','نقص خامات','أخرى'];
   const m=document.createElement('div');m.className='modal';m.id='cdlg';
-  m.innerHTML=`<div class="mbox cdlg"><h3>تصنيع صنف على النظام</h3><p><b>${esc(it.name)}</b><br><span class="muted">${iso(it.day)} — ${esc(it.wc)}</span></p>
+  m.innerHTML=`<div class="mbox cdlg"><h3>تصنيع صنف على النظام</h3><p><b>${esc(it.name)}</b><br><span class="muted">${iso(it.day)} — ${esc(it.wc)}</span></p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px">${ordCards(it,ordInfo())}</div>
    <div class="trk-sum" style="margin:0 0 14px"><div class="tile"><b>${r2(tot)}</b><span>الكمية المُنتجة</span></div><div class="tile"><b>${r2(cur)}</b><span>مُصنَّع حاليًا</span></div><div class="tile"><b id="cdrem">${r2(tot-cur)}</b><span>سيتبقى بعد الحفظ</span></div></div>
    <div class="seg"><label class="opt"><input type="radio" name="cdm" value="full"> الكمية كاملة (${r2(tot)})</label><label class="opt"><input type="radio" name="cdm" value="part"> كمية محددة</label></div>
    <div class="row"><label>الكمية المُصنَّعة على النظام (الإجمالي)</label><input type="number" id="cdq" min="0" max="${tot}" step="any" style="width:130px"><button id="cdh" type="button">نصف</button><button id="cdz" type="button">صفر</button></div>
@@ -2719,7 +2733,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v30-20261203093003';window.__BUILD=BUILD;
+ const BUILD='v31-20261203112100';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
