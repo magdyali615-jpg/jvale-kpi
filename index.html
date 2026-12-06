@@ -1249,6 +1249,7 @@ function stgInfo(d){
 function stgCalc(d,pins){
   const inf=stgInfo(d),total=inf.mins,list=[];
   STG_DEF.forEach(g=>g.stages.forEach(s=>{const q=inf.q[g.g],t=stgMin(s.k);
+    if(s.k==='pack'&&!inf.items.some(i=>i.g===g.g&&stgN(i.prod).includes(stgN('تغليف'))))return;
     list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
   const T=Math.round(list.reduce((a,r)=>a+r.theo,0)*10)/10;
   list.forEach(r=>{r.share=T>0?r.theo/T*100:0;});
@@ -1339,7 +1340,7 @@ function stgCardHTML(m,d){
     });
     const sumAct=list.reduce((a,r)=>a+r.act,0);
     tbl+=`<tr class="tot"><td class="dn">الإجمالي</td><td></td><td style="text-align:center">${r2(inf.q.m1+inf.q.m2)}</td><td style="text-align:center">${r2(list.reduce((a,r)=>a+r.theo,0))}</td><td></td><td style="text-align:center">${r2(sumAct/60)} س</td><td style="text-align:center">${r2(sumAct)}</td><td style="text-align:center">${sumAct>0?r2(list.reduce((a,r)=>a+r.theo,0)/sumAct*100)+'%':''}</td><td></td></tr></tbody></table>
-      <div class="muted" style="font-size:11px;margin-top:4px">التوزيع على أساس الحصة من الزمن النظري. كتابة ساعات مرحلة يدويًا تثبّتها، والباقي يتوزّع على الفاضل، وفارق التقريب يُحمَّل على أكبر مرحلة ليكون المجموع مطابقًا لساعات اليوم. السطور تُحفظ منفصلة ولا تدخل في حساب المؤشرات.</div>`;
+      <div class="muted" style="font-size:11px;margin-top:4px">التوزيع على أساس الحصة من الزمن النظري. كتابة ساعات مرحلة يدويًا تثبّتها، والباقي يتوزّع على الفاضل، وفارق التقريب يُحمَّل على أكبر مرحلة ليكون المجموع مطابقًا لساعات اليوم. السطور تُحفظ منفصلة ولا تدخل في حساب المؤشرات. مرحلة التغليف لا تدخل في التوزيع إلا إذا كان لها صف «تغليف» مسجَّل في نفس اليوم — التغليف يوم منفصل عن التجميع.</div>`;
   }
   return `<div style="margin:12px 0;padding:10px;border:1px solid ${over?'var(--bad)':'var(--line)'};border-radius:10px;background:var(--soft)">
     <h4 style="margin:0 0 6px">مراحل إنتاج الثلاجة — توزيع ساعات اليوم</h4>
@@ -1391,7 +1392,7 @@ function stgMonthModal(d){
     rows+=`<tr class="subr"><td class="dn" colspan="7">${esc(g.label)}</td></tr>`;
     g.stages.forEach(s=>{
       let theo=0,act=0,n=0;
-      days.forEach(x=>{const inf=stgInfo(x);theo+=stgMin(s.k)*(inf.q[g.g]||0);act+=+rec[x].m[s.k]||0;n++;});
+      days.forEach(x=>{const inf=stgInfo(x);if(!(s.k==='pack'&&!inf.items.some(i=>i.g===g.g&&stgN(i.prod).includes(stgN('تغليف')))))theo+=stgMin(s.k)*(inf.q[g.g]||0);act+=+rec[x].m[s.k]||0;n++;});
       const e=act>0?theo/act*100:0,st=stgStatus(e);
       rows+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(s.name)}</td><td style="text-align:center">${n}</td><td style="text-align:center">${r2(theo)}</td><td style="text-align:center">${r2(act)}</td><td style="text-align:center">${r2(act-theo)}</td><td style="text-align:center" class="${st[1]}">${act>0?r2(e)+'%':'—'}</td><td style="text-align:center" class="${st[1]}">${act>0?st[0]:'—'}</td></tr>`;});
   });
@@ -2946,7 +2947,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v34-20261206160518';window.__BUILD=BUILD;
+ const BUILD='v35-20261206163457';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
