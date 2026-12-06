@@ -1211,6 +1211,194 @@ function drawBoard(){const box=$('#bgrid');if(!box)return;const d=entryDay(),all
     return `<div class="mc ${m.status} ${m.n===BO.sel?'sel':''}" data-n="${esc(m.n)}" tabindex="0"><div class="mcn">${esc(m.wc)}</div><span class="pl2 ${m.status}">${pill}</span><div class="mcl">${line}</div>${mtLine}<div class="hb2"><i class="r" style="width:${r}%"></i><i class="s" style="width:${s}%"></i></div></div>`;}).join('')}</div>`).join('')||'<p class="muted">لا توجد ماكينات وفق الفلتر المحدد</p>';
   $$('#bgrid .mc').forEach(c=>{const pick=()=>{BO.sel=c.dataset.n;BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:''};drawBoard();drawDrawer();if(window.innerWidth<1000)$('#bdrawer').scrollIntoView({behavior:'smooth',block:'start'});};c.onclick=pick;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}};});}
 function undoToast(msg,fn){const t=document.createElement('div');t.className='toast warn';t.innerHTML=`${esc(msg)} <button type="button" class="mini" style="margin-inline-start:10px">تراجع</button>`;t.querySelector('button').onclick=()=>{fn();t.remove();};const box=$('#toasts');box.appendChild(t);setTimeout(()=>t.remove(),7000);}
+/* ===================== v32 — توزيع ساعات مراحل إنتاج الثلاجات (إضافة فقط) =====================
+   ملاحظة: هذا القسم لا يمس حساب المؤشرات ولا معادلة الكفاءة ولا إعداد 160 دقيقة ولا يوم 480 دقيقة.
+   كل ما يفعله: قراءة صفوف مركز عمل Refrigerator Production لليوم، وتوزيع ساعاتها على المراحل،
+   وحفظ التوزيع في إعدادات النظام تحت مفتاحين جديدين فقط (stageMin و stageRec). */
+const FR_WC='Refrigerator Production', STG_CAP=480, STG_TOL=[90,110];
+const stgN=s=>String(s==null?'':s).replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const STG_DEF=[
+ {g:'m1',label:'الطراز ١ — الثلاجات العادية (SKD)',stages:[
+   {k:'unload',name:'تفريغ',wc:'SKD Ref. Frigoso unloading',d:20,kw:['تفريغ','تنزيل']},
+   {k:'asm',name:'تجميع',wc:'SKD Ref. Frigoso Assembly',d:72,kw:['تجميع']},
+   {k:'chg',name:'شحن الفريون',wc:'SKD Ref. Frigoso charging',d:90,kw:['شحن','شجن','فريون']},
+   {k:'elec',name:'تجميع كهرباء',wc:'SKD Ref. Frigoso electricity',d:50,kw:['كهرباء']},
+   {k:'pack',name:'تغليف',wc:'SKD Ref. Frigoso packing',d:15,kw:['تغليف']}]},
+ {g:'m2',label:'الطراز ٢ — ثلاجات طيبة (Tiba)',stages:[
+   {k:'tibAsm',name:'التجميع',wc:'Refrigirators Final Assembly',d:160,kw:['تجميع']},
+   {k:'tibCE',name:'شحن وتجميع الكهرباء',wc:'Refrigirators Charging & Electricity',d:60,kw:['شحن','شجن','كهرباء']}]}
+];
+const STG_ALL=STG_DEF.reduce((a,g)=>a.concat(g.stages.map(s=>({k:s.k,name:s.name,wc:s.wc,d:s.d,kw:s.kw,g:g.g,glabel:g.label}))),[]);
+const STG={d:null,list:null,pins:{},msg:''};
+function stgCfg(){const o=(S.settings.stageMin=S.settings.stageMin||{});STG_ALL.forEach(s=>{if(typeof o[s.k]!=='number')o[s.k]=s.d;});return o;}
+function stgRec(){const o=(S.settings.stageRec=S.settings.stageRec||{});return o;}
+const stgMin=k=>{const v=+stgCfg()[k];return isFinite(v)?v:0;};
+const stgModelOf=p=>stgN(p).includes(stgN('طيبة'))?'m2':'m1';
+const stgIsFridge=m=>m&&K.norm(m.wc)===K.norm(FR_WC);
+function stgRows(d){return dayRows(d).filter(r=>!(r.x&&r.x.draft)&&!isStop(r)&&K.norm(r.wc)===K.norm(FR_WC));}
+function stgInfo(d){
+  const rows=stgRows(d),q={m1:0,m2:0},items=[];let mins=0;
+  rows.forEach(r=>{const nm=stgN(r.prod),g=stgModelOf(r.prod),qy=+r.qty||0,hr=+r.hrs||0;mins+=hr*60;
+    const cnt=nm.includes(stgN('تجميع'));
+    const st=STG_ALL.filter(s=>s.g===g&&s.kw.some(k=>nm.includes(stgN(k)))).map(s=>s.name);
+    if(cnt)q[g]+=qy;
+    items.push({prod:r.prod,qty:qy,hrs:hr,g:g,st:st,cnt:cnt});});
+  return {rows:rows,items:items,q:q,mins:Math.round(mins*10)/10};
+}
+function stgCalc(d,pins){
+  const inf=stgInfo(d),total=Math.min(inf.mins,STG_CAP),list=[];
+  STG_DEF.forEach(g=>g.stages.forEach(s=>{const q=inf.q[g.g],t=stgMin(s.k);
+    list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
+  const T=Math.round(list.reduce((a,r)=>a+r.theo,0)*10)/10;
+  list.forEach(r=>{r.share=T>0?r.theo/T*100:0;});
+  let pinned=0,pinTheo=0;
+  list.forEach(r=>{if(r.pin){r.act=+pins[r.k]||0;pinned+=r.act;pinTheo+=r.theo;}});
+  const rest=Math.max(0,total-pinned),restTheo=Math.max(0,T-pinTheo);
+  list.forEach(r=>{if(!r.pin)r.act=restTheo>0?r.theo/restTheo*rest:0;});
+  list.forEach(r=>{r.act=Math.round(r.act*10)/10;});
+  const diff=Math.round((total-list.reduce((a,r)=>a+r.act,0))*10)/10;
+  const free=list.filter(r=>!r.pin&&r.theo>0);
+  if(diff&&free.length){const big=free.reduce((a,b)=>b.theo>a.theo?b:a);big.act=Math.round((big.act+diff)*10)/10;}
+  return {list:list,T:T,total:total,inf:inf};
+}
+function stgSaved(d){const r=stgRec()[d];return r&&r.m?r:null;}
+function stgList(d){
+  const sv=stgSaved(d);
+  if(STG.d===d&&STG.list)return STG.list;
+  if(sv){const pins={};Object.keys(sv.p||{}).forEach(k=>{pins[k]=sv.m[k];});return stgCalc(d,pins).list;}
+  return null;
+}
+function stgStatus(e){return (e>=STG_TOL[0]&&e<=STG_TOL[1])?['تمام','good']:['مراجعة','bad'];}
+const stgEff=r=>r.act>0?r.theo/r.act*100:0;
+function stgCardHTML(m,d){
+  if(!stgIsFridge(m))return '';
+  const inf=stgInfo(d),sv=stgSaved(d),list=stgList(d),over=inf.mins>STG_CAP;
+  const h3='<h4 style="margin:14px 0 6px">توزيع ساعات اليوم على مراحل إنتاج الثلاجات <span class="muted" style="font-weight:400;font-size:11.5px">— '+esc(iso(d))+'</span></h4>';
+  const cls=`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);margin-bottom:8px">
+    <div class="muted" style="font-size:11.5px;margin-bottom:4px">التصنيف التلقائي من أسماء الأصناف: الطراز يُعرف من كلمة «طيبة»، والمرحلة من كلمات المرحلة في الاسم.</div>
+    ${inf.items.length?`<table style="width:100%;font-size:11.5px;border-collapse:collapse"><thead><tr><th style="text-align:right;padding:2px">الصنف</th><th>الكمية</th><th>الساعات</th><th>الطراز</th><th>المرحلة المطابقة</th><th>تُحتسب ثلاجة</th></tr></thead><tbody>
+      ${inf.items.map(i=>`<tr style="border-top:1px solid var(--line)"><td style="padding:2px">${esc(String(i.prod||'').slice(0,34))}</td><td style="text-align:center">${r2(i.qty)}</td><td style="text-align:center">${r2(i.hrs)}</td><td style="text-align:center">${i.g==='m2'?'طيبة':'عادي'}</td><td style="text-align:center">${esc(i.st.join(' + ')||'—')}</td><td style="text-align:center">${i.cnt?'✔':'—'}</td></tr>`).join('')}
+      </tbody></table>`:'<div class="muted">لا توجد صفوف مسجّلة لمركز عمل الثلاجات في هذا اليوم.</div>'}
+  </div>`;
+  const bar=Math.min(100,inf.mins/STG_CAP*100);
+  const tot=`<div class="row" style="align-items:flex-end;gap:12px">
+    <div><div class="muted" style="font-size:11.5px">إجمالي ساعات اليوم (من صفوف التسجيل)</div>
+      <div style="display:flex;align-items:baseline;gap:6px"><b style="font-size:19px;color:${over?'var(--bad)':'inherit'}">${r2(inf.mins/60)} س</b><span class="muted" style="font-size:11.5px">${r2(inf.mins)} دقيقة من 480</span></div>
+      <div class="hb2" style="width:200px;height:8px;margin-top:4px"><i style="width:${bar}%;background:${over?'var(--bad)':'var(--good)'}"></i></div></div>
+    <div class="muted" style="font-size:11.5px">ثلاجات اليوم: عادي <b>${r2(inf.q.m1)}</b> · طيبة <b>${r2(inf.q.m2)}</b><br>العدد = كمية الصفوف التي يذكر اسمها «تجميع» (نفس تعريف الإنتاج الفعلي في مؤشر استغلال الطاقة).</div>
+  </div>`;
+  const overStrip=over?`<div class="hs warn" style="margin-top:8px;display:block">ساعات اليوم المسجّلة ${r2(inf.mins/60)} س (${r2(inf.mins)} دقيقة) — زيادة ${r2(inf.mins-STG_CAP)} دقيقة عن الحد 480. التوزيع متوقف حتى تصحيح ساعات الصفوف أعلاه.</div>`:'';
+  const btns=`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button type="button" class="pri" id="stg_dist" ${over?'disabled':''}>وزّع الساعات على المراحل</button>
+    <button type="button" class="pri" id="stg_save" ${list&&!over?'':'disabled'}>حفظ التوزيع</button>
+    <button type="button" id="stg_clear">مسح التوزيع</button>
+    <button type="button" id="stg_month">فصل الشهر</button>
+    <button type="button" id="stg_cfg">إعدادات المراحل</button>
+    <span class="muted" style="font-size:11.5px">${sv?'محفوظ لهذا اليوم':'معاينة قبل الحفظ — لا يُسجَّل شيء إلا بعد «حفظ التوزيع»'}</span></div>`;
+  let tbl='';
+  if(list){
+    tbl=`<table style="width:100%;font-size:11.5px;margin-top:8px;border-collapse:collapse"><thead><tr>
+      <th style="text-align:right;padding:3px">المرحلة</th><th>دقيقة/قطعة</th><th>الكمية</th><th>النظري (د)</th><th>الحصة</th><th>الساعات</th><th>الدقائق</th><th>الكفاءة</th><th>الحالة</th></tr></thead><tbody>`;
+    STG_DEF.forEach(g=>{
+      tbl+=`<tr class="subr"><td class="dn">${esc(g.label)}</td><td colspan="2" style="text-align:center">${r2(inf.q[g.g])}</td><td colspan="6" class="muted">الزمن النظري للثلاجة: ${r2(g.stages.reduce((a,s)=>a+stgMin(s.k),0))} دقيقة</td></tr>`;
+      g.stages.forEach(s=>{const r=list.find(x=>x.k===s.k);if(!r)return;const e=stgEff(r),st=stgStatus(e);
+        tbl+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(s.name)}${r.logged?' <span class="chip pc on" style="font-size:10px;padding:0 6px;margin:0">مسجّل</span>':''}${r.pin?' <span class="chip pc" style="font-size:10px;padding:0 6px;margin:0">يدوي</span>':''}
+          <div class="muted" style="font-size:10px">${esc(s.wc)}</div></td>
+          <td style="text-align:center">${r2(r.t)}</td><td style="text-align:center">${r2(r.q)}</td><td style="text-align:center">${r2(r.theo)}</td><td style="text-align:center">${r2(r.share)}%</td>
+          <td style="text-align:center"><input type="number" step="any" min="0" class="stg_act" data-k="${s.k}" value="${r.act?(Math.round(r.act/60*100)/100):''}" style="width:78px;text-align:center"></td>
+          <td style="text-align:center"><b>${r2(r.act)}</b></td><td style="text-align:center" class="${st[1]}">${r2(e)}%</td><td style="text-align:center" class="${st[1]}">${st[0]}</td></tr>`;});
+    });
+    const sumAct=list.reduce((a,r)=>a+r.act,0);
+    tbl+=`<tr class="tot"><td class="dn">الإجمالي</td><td></td><td style="text-align:center">${r2(inf.q.m1+inf.q.m2)}</td><td style="text-align:center">${r2(list.reduce((a,r)=>a+r.theo,0))}</td><td></td><td style="text-align:center">${r2(sumAct/60)} س</td><td style="text-align:center">${r2(sumAct)}</td><td style="text-align:center">${sumAct>0?r2(list.reduce((a,r)=>a+r.theo,0)/sumAct*100)+'%':''}</td><td></td></tr></tbody></table>
+      <div class="muted" style="font-size:11px;margin-top:4px">التوزيع على أساس الحصة من الزمن النظري. كتابة ساعات مرحلة يدويًا تثبّتها، والباقي يتوزّع على الفاضل، وفارق التقريب يُحمَّل على أكبر مرحلة ليكون المجموع مطابقًا لساعات اليوم. السطور تُحفظ منفصلة ولا تدخل في حساب المؤشرات.</div>`;
+  }
+  return `<div style="margin:12px 0;padding:10px;border:1px solid ${over?'var(--bad)':'var(--line)'};border-radius:10px;background:var(--soft)">
+    <h4 style="margin:0 0 6px">مراحل إنتاج الثلاجة — توزيع ساعات اليوم</h4>
+    ${cls}${tot}${overStrip}${btns}${tbl}</div>`;
+}
+function stgWire(m,d){
+  if(!stgIsFridge(m))return;
+  const inf=stgInfo(d),over=inf.mins>STG_CAP;
+  const re=()=>{drawDrawer();};
+  if($('#stg_dist'))$('#stg_dist').onclick=()=>{
+    if(over)return toast('ساعات اليوم أكثر من 480 دقيقة — صحّح الصفوف الأول','warn');
+    STG.d=d;STG.list=stgCalc(d,STG.pins).list;re();
+    toast('تم حساب التوزيع — راجع الأرقام ثم اضغط «حفظ التوزيع»');};
+  $('#bdrawer .stg_act').forEach(inp=>inp.onchange=()=>{
+    const k=inp.dataset.k,v=Math.max(0,+inp.value||0);
+    if(!(STG.d===d&&STG.list)){STG.d=d;STG.list=stgCalc(d,STG.pins).list;}
+    STG.pins[k]=v;STG.d=d;STG.list=stgCalc(d,STG.pins).list;re();});
+  if($('#stg_save'))$('#stg_save').onclick=()=>{
+    if(over)return toast('ساعات اليوم أكثر من 480 دقيقة — صحّح الصفوف الأول','warn');
+    const list=stgList(d)||stgCalc(d,STG.pins).list,mn={},pins={};
+    list.forEach(r=>{mn[r.k]=r.act;if(r.pin)pins[r.k]=1;});
+    const rec=stgRec();rec[d]={m:mn,p:pins,ts:Date.now()};
+    const keep=Object.keys(rec).map(Number).sort((a,b)=>b-a).slice(0,130);
+    Object.keys(rec).forEach(k=>{if(keep.indexOf(+k)<0)delete rec[k];});
+    stgEnsureWc();save();toast('✔ تم حفظ توزيع '+iso(d));re();};
+  if($('#stg_clear'))$('#stg_clear').onclick=()=>{
+    const rec=stgRec();if(!rec[d])return toast('لا يوجد توزيع محفوظ لهذا اليوم','warn');
+    delete rec[d];STG.list=null;STG.pins={};save();toast('تم مسح توزيع '+iso(d));re();};
+  if($('#stg_month'))$('#stg_month').onclick=()=>stgMonthModal(d);
+  if($('#stg_cfg'))$('#stg_cfg').onclick=()=>stgCfgModal(d);
+}
+function stgEnsureWc(){
+  const nm='Refrigirators Charging & Electricity';
+  if(!S.map.some(x=>K.norm(x.name)===K.norm(nm)))S.map.push({name:nm,dept:'قسم الثلاجات',ovr:null,inc:'لا',note:'مرحلة شحن وتجميع الكهرباء — ثلاجات طيبة (من كارت المراحل)'});
+}
+function stgModal(html,onok){
+  const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="mbox pxbox" role="dialog" aria-modal="true">${html}
+    <div class="row"><button class="pri" data-ok type="button">تم</button></div></div>`;
+  const kd=e=>{if(e.key==='Escape')done();};const done=()=>{document.removeEventListener('keydown',kd);o.remove();};
+  document.addEventListener('keydown',kd);o.onclick=e=>{if(e.target===o)done();};
+  $('[data-ok]',o).onclick=()=>{if(onok)onok(o);done();};
+  document.body.appendChild(o);return o;
+}
+function stgMonthModal(d){
+  const m0=iso(d).slice(0,7),from=K.isoToSer(m0+'-01'),to=K.eomonth(from),rec=stgRec();
+  const days=Object.keys(rec).map(Number).filter(x=>x>=from&&x<=to&&rec[x]&&rec[x].m).sort((a,b)=>a-b);
+  let rows='';
+  STG_DEF.forEach(g=>{
+    rows+=`<tr class="subr"><td class="dn" colspan="7">${esc(g.label)}</td></tr>`;
+    g.stages.forEach(s=>{
+      let theo=0,act=0,n=0;
+      days.forEach(x=>{const inf=stgInfo(x);theo+=stgMin(s.k)*(inf.q[g.g]||0);act+=+rec[x].m[s.k]||0;n++;});
+      const e=act>0?theo/act*100:0,st=stgStatus(e);
+      rows+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(s.name)}</td><td style="text-align:center">${n}</td><td style="text-align:center">${r2(theo)}</td><td style="text-align:center">${r2(act)}</td><td style="text-align:center">${r2(act-theo)}</td><td style="text-align:center" class="${st[1]}">${act>0?r2(e)+'%':'—'}</td><td style="text-align:center" class="${st[1]}">${act>0?st[0]:'—'}</td></tr>`;});
+  });
+  stgModal(`<h3 style="margin:0 0 6px">فصل الشهر — كفاءة مراحل الثلاجات (${m0})</h3>
+    <p class="muted" style="margin:0 0 6px">النظري = كمية ثلاجات اليوم × زمن المرحلة، والفعلي = مجموع الدقائق المحفوظة. الحد المقبول ${STG_TOL[0]}–${STG_TOL[1]}% (قيمة مبدئية قابلة للتعديل).</p>
+    ${days.length?`<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:right">المرحلة</th><th>أيام محفوظة</th><th>النظري (د)</th><th>الفعلي (د)</th><th>الفرق (د)</th><th>الكفاءة</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="muted">لا يوجد توزيع محفوظ في هذا الشهر.</p>'}`);
+}
+function stgCfgModal(d){
+  let rows='';
+  STG_DEF.forEach(g=>{
+    rows+=`<tr class="subr"><td class="dn" colspan="3">${esc(g.label)} — إجمالي ${r2(g.stages.reduce((a,s)=>a+stgMin(s.k),0))} دقيقة للثلاجة</td></tr>`;
+    g.stages.forEach(s=>{rows+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(s.name)}<div class="muted" style="font-size:10px">${esc(s.wc)}</div></td><td style="text-align:center"><input type="number" step="any" min="0" data-cfg="${s.k}" value="${stgMin(s.k)}" style="width:80px;text-align:center"></td><td style="text-align:center" class="muted">${esc(s.kw.join(' / '))}</td></tr>`;});
+  });
+  const o=stgModal(`<h3 style="margin:0 0 6px">إعدادات مراحل الثلاجات</h3>
+    <p class="muted" style="margin:0 0 6px">زمن كل مرحلة بالدقائق لكل ثلاجة. تعديل هذه الأرقام يغيّر التوزيع فقط، ولا يمس حساب المؤشرات.</p>
+    <table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:right">المرحلة</th><th>دقيقة/ثلاجة</th><th>كلمات التعرف في اسم الصنف</th></tr></thead><tbody>${rows}</tbody></table>`);
+  o.querySelector('[data-ok]').addEventListener('click',()=>{
+    const cfg=stgCfg();$('[data-cfg]',o).forEach(i=>{const v=+i.value;if(isFinite(v)&&v>=0)cfg[i.dataset.cfg]=v;});
+    STG.list=null;save();toast('✔ تم حفظ إعدادات المراحل');drawDrawer();},{once:true});
+}
+/* --- سطور المراحل في إجماليات مراكز العمل (منفصلة، لا تُضاف إلى إجمالي القسم) --- */
+function stgTotAggs(from,to,mode){
+  const rec=stgRec(),days=Object.keys(rec).map(Number).filter(x=>x>=from&&x<=to&&rec[x]&&rec[x].m).sort((a,b)=>a-b);
+  if(!days.length)return [];
+  const by=new Map();
+  days.forEach(x=>{const mm=rec[x].m;STG_ALL.forEach(s=>{const v=+mm[s.k]||0;if(!(v>0))return;
+    const key=(mode==='day'?x+'|':'')+s.k;let a=by.get(key);
+    if(!a){a={wc:s.wc,name:s.name,g:s.g,rows:0,qty:0,run:0,stop:0,hasH:false,stopT:0,days:new Set(),day:x,prod:null,n:K.norm(s.wc)};by.set(key,a);}
+    a.rows++;a.run+=v/60;a.days.add(x);});});
+  return [...by.values()];
+}
+function stgTotLines(from,to,mode,cell){
+  const ag=stgTotAggs(from,to,mode);if(!ag.length)return {lines:[],aggs:ag};
+  const lines=ag.map(a=>{const c=cell(a);c[0]=a.wc+' — من كارت المراحل ('+a.name+')';return c;});
+  return {lines:lines,aggs:ag};
+}
+
 function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=boardData(d).find(x=>x.n===BO.sel);
   if(!m){el.innerHTML='<p class="muted">اختر ماكينة من اللوحة</p>';return;}
   const MM=mem(),a=MM.wc.get(m.n),prods=a?[...a.prods.values()].sort((x,y)=>y.last-x.last||y.n-x.n).slice(0,6):[],glob=prods.length?[]:[...MM.pr.values()].sort((x,y)=>y.last-x.last).slice(0,8),cycOf=pn=>{const k=K.norm(pn),p=a&&a.prods.get(k);if(p&&p.cyc)return p.cyc;const g=MM.pr.get(k);return g?g.cyc:0;};
@@ -1222,7 +1410,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
         :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div>`}</div>`;};
   el.innerHTML=`<div class="drh"><div><b style="font-size:16px">${esc(m.wc)}</b><div class="muted">${esc(m.dept)} — ${iso(d)}</div></div><span class="pl2 ${m.status}">${m.status==='part'?'ناقص '+rem+' س':STT[m.status]}</span></div>
    <div class="trk-sum" style="margin:8px 0 12px;grid-template-columns:repeat(3,1fr)"><div class="tile"><b>${r2(m.qty)}</b><span>كمية</span></div><div class="tile"><b>${r2(m.run)}</b><span>ساعات التشغيل</span></div><div class="tile"><b>${r2(m.stop)}</b><span>ساعات توقف</span></div></div>
-   ${mtBlock}
+   ${mtBlock}${stgCardHTML(m,d)}
    <h4 style="margin-top:4px">المسجَّل اليوم <span class="muted">(قابل للتعديل مباشرة)</span></h4>${m.rows.length?m.rows.map(rowH).join(''):'<p class="muted" style="margin:0 0 8px">لا يوجد تسجيل لهذه الماكينة في هذا اليوم حتى الآن</p>'}
    <h4>إضافة تسجيل</h4>${prods.length?`<div class="muted" style="font-size:12px">أصناف سبق تسجيلها على هذه الماكينة (مع زمن الدورة)</div><div class="chips">${prods.map(p=>`<button type="button" class="chip pc ${K.norm(dr.prod)===K.norm(p.prod)?'on':''}" data-bp="${esc(p.prod)}">${esc(p.prod)}${p.cyc?' · '+p.cyc+' ث':''}</button>`).join('')}</div>`:glob.length?`<div class="muted" style="font-size:12px">لا توجد أصناف سابقة على هذه الماكينة — أحدث الأصناف من ماكينات أخرى (راجع زمن الدورة)</div><div class="chips">${glob.map(p=>`<button type="button" class="chip pc" data-bp="${esc(p.prod)}">${esc(p.prod)}${p.cyc?' · '+p.cyc+' ث':''}</button>`).join('')}</div>`:''}
    <input id="bd_prod" placeholder="الصنف — اكتب أي جزء من الاسم للبحث" value="${esc(dr.prod)}" autocomplete="off"><datalist id="bd_pl">${prods.map(p=>`<option value="${esc(p.prod)}">${p.cyc?p.cyc+' ث':''}</option>`).join('')}${[...MM.pr.values()].filter(p=>!(a&&a.prods.has(K.norm(p.prod)))).sort((x,y)=>y.last-x.last).slice(0,150).map(p=>`<option value="${esc(p.prod)}">${p.cyc?p.cyc+' ث — '+esc(p.wc):''}</option>`).join('')}</datalist>
@@ -1271,7 +1459,8 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
       if(r.x&&r.x.draft&&(+r.qty||+r.hrs))delete r.x.draft;
       if(inp.dataset.bk==='hrs'&&r.x&&+r.x.mt>0){r.x.mtMan=1;delete r.x.mtAuto;const mm=boardData(r.day).find(z=>z.n===K.norm(r.wc));if(mm){const s2=mtShare(mm,+r.x.mt);s2.out.forEach(p=>{p[0].hrs=p[1];p[0].x.mtAuto=1;delete p[0].x.mtMan;});}}
       save();recompute();redraw();drawDrawer();});
-    rw.querySelector('[data-bdel]').onclick=()=>{const k=S.data.indexOf(r);if(k<0)return;S.data.splice(k,1);save();recompute();redraw();undoToast(`تم الحذف: ${r.wc} — ${r.prod||'—'}`,()=>{S.data.splice(Math.min(k,S.data.length),0,r);save();recompute();redraw();});};});}
+    rw.querySelector('[data-bdel]').onclick=()=>{const k=S.data.indexOf(r);if(k<0)return;S.data.splice(k,1);save();recompute();redraw();undoToast(`تم الحذف: ${r.wc} — ${r.prod||'—'}`,()=>{S.data.splice(Math.min(k,S.data.length),0,r);save();recompute();redraw();});};});
+  stgWire(m,d);}
 /* ---------- production log (السجل اليومي): any date / range / month, by item, by machine, or editable rows ---------- */
 const LG={mode:'day',d:null,f:null,t:null,dept:'',q:'',view:'prod',lim:40,more:false};
 const lgDay=()=>LG.d==null?entryDay():LG.d;
@@ -1470,11 +1659,13 @@ function drawTot(){const C=calcTotals(),m=TT.mode,sub=$('#tsub').checked;
   const pre=m==='wc'?1:2;const sumRow=(label,arr)=>{const s=arr.reduce((t,a)=>{const h=hv(a);return {rows:t.rows+a.rows,qty:t.qty+a.qty,run:t.run+a.run,stop:t.stop+a.stop,st:t.st+h.st,rec:t.rec+h.rec,oth:t.oth+h.oth};},{rows:0,qty:0,run:0,stop:0,st:0,rec:0,oth:0});
     return [label].concat(Array(pre).fill(''),[s.rows,'',r2(s.qty)],full?[r2(s.run),r2(s.st),r2(s.rec),r2(s.oth),r2(s.run+s.st)]:[r2(s.run),r2(s.stop),r2(s.run+s.stop)]);};
   const ord=d=>{const i=S.depts.indexOf(d);return i<0?99:i;},by=new Map();C.list.forEach(a=>{const d=deptOfN(a.n)||'—';if(!by.has(d))by.set(d,[]);by.get(d).push(a);});
-  const out=[];for(const d of [...by.keys()].sort((x,y)=>ord(x)-ord(y)||x.localeCompare(y))){by.get(d).forEach(a=>out.push({c:cell(a),t:'r'}));if(sub)out.push({c:sumRow('إجمالي '+d,by.get(d)),t:'s'});}
+  const out=[];let __stgAny=false;for(const d of [...by.keys()].sort((x,y)=>ord(x)-ord(y)||x.localeCompare(y))){by.get(d).forEach(a=>{out.push({c:cell(a),t:'r'});
+    if(K.norm(a.wc)===K.norm(FR_WC)){const sf=(TT.from!=null?TT.from:(S.settings.monthStart||a.day)),st2=(TT.to!=null?TT.to:sf);const sg=stgTotLines(sf,st2,m,cell);
+      if(sg.lines.length){sg.lines.forEach(c=>out.push({c:c,t:'r'}));out.push({c:sumRow('إجمالي المراحل — من كارت التوزيع',sg.aggs),t:'s'});__stgAny=true;}}});if(sub)out.push({c:sumRow('إجمالي '+d,by.get(d)),t:'s'});}
   const tot=sumRow('الإجمالي الكلي',C.list);TT.last={cols,body:out.map(o=>o.c),tot,types:out.map(o=>o.t)};
   const fmt=v=>typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:2}):esc(v);
   $('#ttab').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${out.map(o=>`<tr class="${o.t==='s'?'subr':''}">${o.c.map((v,i)=>`<td class="${i===0?'dn':''}">${fmt(v)}</td>`).join('')}</tr>`).join('')}<tr class="tot">${tot.map((v,i)=>`<td class="${i===0?'dn':''}">${fmt(v)}</td>`).join('')}</tr></tbody>`;
-  $('#tcount').textContent=`${C.list.length} صف في الجدول — من ${C.rows.length} صف بيانات — الأرقام تراكمية للفترة${full?' — ساعات التوقف = المسجّل (صفوف توقف) + غير المسجّل والتلقائي، فالتشغيل + التوقف = الزمن المخطط (الوردية أو الساعات المسجلة إذا كانت أكثر)':''}`;
+  $('#tcount').textContent=`${C.list.length} صف في الجدول — من ${C.rows.length} صف بيانات — الأرقام تراكمية للفترة${full?' — ساعات التوقف = المسجّل (صفوف توقف) + غير المسجّل والتلقائي، فالتشغيل + التوقف = الزمن المخطط (الوردية أو الساعات المسجلة إذا كانت أكثر)':''}`+(__stgAny?' — سطور «من كارت المراحل» منفصلة ولا تُضاف إلى إجمالي القسم لأنها نفس ساعات Refrigerator Production':'');
   const ch=runChecks(C),bad=ch.filter(c=>c.level==='warn').length;
   $('#tchk').innerHTML=`<div class="hs ${bad?'warn':'ok'}">${bad?`⚠ ${bad} تنبيه محتاج مراجعة`:'✔ لا توجد أخطاء في بيانات الفترة المحددة'}</div>`+ch.map(c=>`<details ${c.level==='warn'&&c.items.length?'open':''} class="chk ${c.level}"><summary>${c.level==='ok'?'✔':c.level==='warn'?'⚠':'ℹ'} ${esc(c.title)}${c.items.length?` — <b>${c.items.length}</b>`:''}</summary>${c.items.length?`<ul class="lst">${c.items.slice(0,60).map(i=>`<li>${esc(i)}</li>`).join('')}${c.items.length>60?`<li class="muted">... و${c.items.length-60} أيضًا</li>`:''}</ul>`:''}</details>`).join('');
   drawMulti(C.rows);}
@@ -2725,7 +2916,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v31-20261203112100';window.__BUILD=BUILD;
+ const BUILD='v32-20261206150825';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
