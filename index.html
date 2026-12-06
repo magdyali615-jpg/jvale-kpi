@@ -218,7 +218,8 @@ table.kt th.srt{cursor:pointer;user-select:none}table.kt th.srt::after{content:'
 .tab[data-t=rpt]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M7%209V3h10v6M6%2018H4v-8h16v8h-2M7%2014h10v7H7z'/%3E%3C/svg%3E")}
 .tab[data-t=tg]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Ccircle%20cx='12'%20cy='12'%20r='4'/%3E%3C/svg%3E")}
 .qc-ok{color:var(--good);font-weight:700}.qc-bad{color:var(--bad);font-weight:700}.qc-warn{color:var(--warn);font-weight:700}
-.qcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px}.qcg>div{background:var(--soft);border-radius:12px;padding:12px 14px;border-inline-start:5px solid var(--good)}.qcg>div.w{border-color:var(--warn)}.qcg>div.b{border-color:var(--bad)}.qcg b{display:block;font-size:22px}
+.qcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px}.qcg>div{background:var(--soft);border-radius:12px;padding:12px 14px;border-inline-start:5px solid var(--good)}.qcg>div.w{border-color:var(--warn)}.qcg>div.b{border-color:var(--bad)}
+.qcg>div.i{border-color:var(--muted,#94a3b8)}.qcg b{display:block;font-size:22px}
 .prt{background:#fff;color:#111;border:1px solid var(--line);border-radius:6px;padding:28px 34px;max-width:900px;margin:0 auto}
 .prt h2{margin:0 0 4px;font-size:22px;color:#0f2e4a}.prt .sb{color:#555;margin-bottom:16px}.prt table.kt th{background:#0f2e4a!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .prt .kg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.prt .kg div{border:1px solid #cfd8e2;border-radius:10px;padding:12px;text-align:center}.prt .kg b{font-size:26px;display:block}
@@ -1323,7 +1324,7 @@ function stgWire(m,d){
     if(over)return toast('ساعات اليوم أكثر من 480 دقيقة — صحّح الصفوف الأول','warn');
     STG.d=d;STG.list=stgCalc(d,STG.pins).list;re();
     toast('تم حساب التوزيع — راجع الأرقام ثم اضغط «حفظ التوزيع»');};
-  $('#bdrawer .stg_act').forEach(inp=>inp.onchange=()=>{
+  $$('#bdrawer .stg_act').forEach(inp=>inp.onchange=()=>{
     const k=inp.dataset.k,v=Math.max(0,+inp.value||0);
     if(!(STG.d===d&&STG.list)){STG.d=d;STG.list=stgCalc(d,STG.pins).list;}
     STG.pins[k]=v;STG.d=d;STG.list=stgCalc(d,STG.pins).list;re();});
@@ -1379,7 +1380,7 @@ function stgCfgModal(d){
     <p class="muted" style="margin:0 0 6px">زمن كل مرحلة بالدقائق لكل ثلاجة. تعديل هذه الأرقام يغيّر التوزيع فقط، ولا يمس حساب المؤشرات.</p>
     <table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:right">المرحلة</th><th>دقيقة/ثلاجة</th><th>كلمات التعرف في اسم الصنف</th></tr></thead><tbody>${rows}</tbody></table>`);
   o.querySelector('[data-ok]').addEventListener('click',()=>{
-    const cfg=stgCfg();$('[data-cfg]',o).forEach(i=>{const v=+i.value;if(isFinite(v)&&v>=0)cfg[i.dataset.cfg]=v;});
+    const cfg=stgCfg();$$('[data-cfg]',o).forEach(i=>{const v=+i.value;if(isFinite(v)&&v>=0)cfg[i.dataset.cfg]=v;});
     STG.list=null;save();toast('✔ تم حفظ إعدادات المراحل');drawDrawer();},{once:true});
 }
 /* --- سطور المراحل في إجماليات مراكز العمل (منفصلة، لا تُضاف إلى إجمالي القسم) --- */
@@ -1448,7 +1449,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   const save1=(go)=>{const x=BO.dr;if(String(x.qty)===''&&String(x.hrs)==='')return toast('أدخل الكمية أو اختر ساعات التشغيل','warn');
     const o={wc:m.wc,day:d,prod:String(x.prod).trim(),cyc:+x.cyc||0,qty:+x.qty||0,hrs:+x.hrs||0,x:null},w=[];
     if(o.hrs>24)w.push('ساعات التشغيل أكثر من 24');if(o.qty>0&&!o.cyc)w.push('زمن القطعة فارغ — الزمن المثالي سيكون 0');if(m.tot+o.hrs>m.shiftH+0.05)w.push(`مجموع الساعات ${r2(m.tot+o.hrs)} أكثر من الوردية ${sh}`);
-    if(m.real.some(r=>K.norm(r.prod)===K.norm(o.prod)&&!isStop(r)))w.push('يوجد تسجيل بنفس الصنف لهذه الماكينة في هذا اليوم');
+    if(m.real.some(r=>!isStop(r)&&K.norm(r.prod)===K.norm(o.prod)&&(+r.qty||0)===o.qty&&Math.abs((+r.hrs||0)-o.hrs)<1e-9&&!((r.x&&r.x.plan&&r.x.plan.l))))w.push('يوجد صف مطابق (نفس الصنف والكمية والساعات) على هذه الماكينة اليوم — لو مش تسجيل مكرر تجاهل التنبيه');
     BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:''};S.data.push(o);S.settings.lastEntryDay=d;save();recompute();
     if(go){const L=boardData(d).filter(z=>(!BO.dept||z.dept===BO.dept)&&(z.status==='todo'||z.status==='draft'||z.status==='part')&&z.n!==m.n),all=boardData(d),i=all.findIndex(z=>z.n===m.n),nx=all.slice(i+1).concat(all.slice(0,i)).find(z=>L.some(l=>l.n===z.n));if(nx)BO.sel=nx.n;}
     redraw();toast(`✔ ${o.wc} — ${o.prod||'—'} — كمية ${o.qty} — ${o.hrs} س`);if(w.length)toast('⚠ '+w.join(' — '),'warn');setTimeout(()=>{const f=$('#bd_prod');if(f)f.focus();},30);};
@@ -1546,7 +1547,7 @@ function addFromForm(){const d=entryDay(),wc=$('#fwc').value.trim(),prod=$('#fpr
   const known=S.map.some(m=>K.norm(m.name)===K.norm(wc));if(!known){const dp=$('#fdsel').value;if(!dp){$('#fdept').style.display='flex';return toast('اختر قسم مركز العمل الأول','warn');}S.map.push({name:wc,dept:dp,ovr:null,inc:'نعم',note:''});toast(`✔ تمت إضافة "${wc}" للخريطة — ${dp}`);}
   const o={wc,day:d,prod,cyc:+cy||0,qty:+qt||0,hrs:+hr||0,x:xVals()};const w=[];
   if(o.hrs>24)w.push('ساعات التشغيل أكثر من 24');if(o.qty>0&&!o.cyc)w.push('زمن الدورة فارغ — الزمن المثالي سيكون 0');
-  if(dayRows(d).some(r=>K.norm(r.wc)===K.norm(wc)&&K.norm(r.prod)===K.norm(prod)&&!(r.x&&r.x.draft)))w.push('يوجد صف بنفس الماكينة والصنف في هذا اليوم');
+  if(dayRows(d).some(r=>K.norm(r.wc)===K.norm(wc)&&K.norm(r.prod)===K.norm(prod)&&(+r.qty||0)===(+qt||0)&&Math.abs((+r.hrs||0)-(+hr||0))<1e-9&&!(r.x&&r.x.draft)&&!((r.x&&r.x.plan&&r.x.plan.l))))w.push('يوجد صف مطابق (نفس الصنف والكمية والساعات) في هذا اليوم — لو مش تسجيل مكرر تجاهل التنبيه');
   addRow(o);if(w.length)toast('⚠ '+w.join(' — '),'warn');
   S.settings.lastEntryDay=d;$('#fpr').value='';$('#fqt').value='';$('#fhr').value='';$('#fcy').value='';$$('#fxs [data-x]').forEach(i=>i.value='');EN.auto=false;onWc();$('#fpr').focus();}
 function drawEntryRows(){if(!$('#etab'))return;const d=entryDay(),q=K.norm($('#efil')?$('#efil').value:''),more=$('#exc')&&$('#exc').checked;const all=dayRows(d);
@@ -1622,8 +1623,8 @@ function runChecks(C){const rows=C.rows,out=[];const add=(title,level,items,hint
   add('كمية أكبر من صفر وساعات التشغيل صفر','warn',rows.filter(r=>!isStop(r)&&(+r.qty||0)>0&&!(+r.hrs)).map(lab));
   add('ساعات تشغيل بدون كمية (ليست صف توقف)','info',rows.filter(r=>!isStop(r)&&(+r.hrs||0)>0&&!(+r.qty)).map(r=>`${lab(r)}: ${r.hrs} ساعة`));
   add('كمية بدون زمن دورة (الزمن المثالي سيكون 0)','warn',rows.filter(r=>!isStop(r)&&(+r.qty||0)>0&&!(+r.cyc>0)).map(lab));
-  const dk=new Map();rows.forEach(r=>{const k=K.norm(r.wc)+'|'+r.day+'|'+K.norm(r.prod);dk.set(k,(dk.get(k)||[]).concat(r));});
-  add('صفوف مكررة (نفس الماكينة واليوم والصنف)','warn',[...dk.values()].filter(a=>a.length>1).map(a=>`${lab(a[0])} — ${a.length} مرات (كمية: ${a.map(x=>x.qty).join(' + ')})`));
+  const dk=new Map();rows.forEach(r=>{const k=K.norm(r.wc)+'|'+r.day+'|'+K.norm(r.prod)+'|'+(+r.qty||0)+'|'+(+r.hrs||0)+'|'+((r.x&&r.x.plan&&r.x.plan.l)||'');dk.set(k,(dk.get(k)||[]).concat(r));});
+  add('صفوف مكررة تمامًا (نفس الماكينة واليوم والصنف والكمية والساعات والأوردر) — نفس الصف مسجَّل مرتين (للمراجعة فقط، مش خطأ)','info',[...dk.values()].filter(a=>a.length>1).map(a=>`${lab(a[0])} — ${a.length} مرات (كمية: ${a.map(x=>x.qty).join(' + ')})`));
   const sp=new Map();rows.forEach(r=>{const n=K.norm(r.wc);if(!sp.has(n))sp.set(n,new Set());sp.get(n).add(r.wc);});
   add('نفس مركز العمل مكتوب بأكتر من طريقة (مسافات أو حروف) — جُمعت معًا مع بعض','warn',[...sp.values()].filter(s=>s.size>1).map(s=>[...s].map(x=>'"'+x+'"').join(' ، ')));
   const cnt=new Map();rows.forEach(r=>cnt.set(r.day,(cnt.get(r.day)||0)+1));const gaps=[];for(let d=TT.from;d<=TT.to;d++){const dw=K.serToDate(d).getUTCDay();if(!weekOffSet().has(dw)&&!(S.daysOff||[]).includes(d)&&!cnt.get(d))gaps.push(iso(d));}
@@ -2552,7 +2553,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   $('#tgadd').onclick=()=>{const f=$('#tgm').value,u=+$('#tgu').value,p=+$('#tgp').value,a=+$('#tga').value;if(!/^\d{4}-\d{2}$/.test(f)||!(u>0&&p>0&&a>0))return toast('بيانات غير صحيحة','warn');set(tgList().filter(e=>e.from!==f).concat({from:f,u:u/100,p:p/100,a:a/100}),'تم حفظ الهدف من '+f);};
   $$('[data-tgd]').forEach(b=>b.onclick=async()=>{if(await ask('حذف هدف '+b.dataset.tgd+'؟','نعم'))set(tgList().filter(e=>e.from!==b.dataset.tgd),'تم الحذف');});}
  /* ---------- data quality ---------- */
- const rk=r=>JSON.stringify([r.wc,r.day,r.prod,r.cyc,r.qty,r.hrs]);
+ const rk=r=>JSON.stringify([r.wc,r.day,r.prod,r.cyc,r.qty,r.hrs,(r.x&&r.x.plan&&r.x.plan.l)||'']);
  function qcRun(){const out=[],F=R.pFrom,T=R.pTo;const rows=S.data.filter(r=>r.day!=null&&r.day>=F&&r.day<=T&&!(r.x&&r.x.draft));
   const ds=[...R.dayCount.keys()],last=ds.length?Math.max(...ds):T,wo=new Set(Array.isArray(S.settings.weekOff)?S.settings.weekOff:[5,6]),off=new Set(S.daysOff||[]);
   const miss=[];for(let d=F;d<=Math.min(T,last);d++){const wd=new Date(Math.round((d-25569)*86400000)).getUTCDay();if(wo.has(wd)||off.has(d))continue;if(!R.dayCount.has(d))miss.push(iso(d));}
@@ -2567,11 +2568,11 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   const cp=R.recs.filter(r=>r.cap>0&&r.day>=F&&r.day<=T&&r.qty>r.cap*1.05).map(r=>iso(r.day)+' — '+r.wc+' — كمية '+nf(r.qty)+' أكبر من الطاقة القصوى '+nf(r.cap));
   out.push({t:'الكمية أكبر من الطاقة القصوى',n:cp.length,lv:cp.length?'w':'',items:cp.slice(0,12)});
   const seen=new Map(),dp=[];rows.forEach(r=>{const k=rk(r);if(seen.has(k))dp.push(iso(r.day)+' — '+r.wc+' — '+r.prod);else seen.set(k,1);});
-  out.push({t:'صفوف مكررة بالكامل',n:dp.length,lv:dp.length?'w':'',items:dp.slice(0,12),hint:'ممكن يكون استيراد تم مرتين'});
+  out.push({t:'صفوف مكررة تمامًا (نفس الماكينة والصنف والكمية والساعات والأوردر)',n:dp.length,lv:dp.length?'i':'',items:dp.slice(0,12),hint:'ممكن يكون نفس الصف اتسجل أو اتستورد مرتين — الصنف نفسه على ماكينة تانية أو بيوم تاني أو بكمية مختلفة مش تكرار'});
   return out;}
  function viewQc(){const c=qcRun(),tot=c.reduce((s,x)=>s+x.n,0);
   return `<div class="card"><h3>فحص جودة البيانات — ${esc(R.pLabel)}</h3><p>${tot?`<span class="qc-warn">${tot} ملاحظة تستاهل المراجعة</span>`:'<span class="qc-ok">✔ مفيش ملاحظات — البيانات سليمة</span>'} <span class="muted">(الفحص على فترة التقرير الحالية، بدون ما يغيّر أي بيانات)</span></p>
-  <div class="qcg">${c.map(x=>`<div class="${x.lv}"><span class="muted">${x.t}</span><b class="${x.n?(x.lv==='b'?'qc-bad':'qc-warn'):'qc-ok'}">${x.n?x.n:'✔ 0'}</b></div>`).join('')}</div></div>
+  <div class="qcg">${c.map(x=>`<div class="${x.lv}"><span class="muted">${x.t}</span><b class="${x.n?(x.lv==='b'?'qc-bad':x.lv==='i'?'muted':'qc-warn'):'qc-ok'}">${x.n?x.n:'✔ 0'}</b></div>`).join('')}</div></div>
   ${c.filter(x=>x.n).map(x=>`<div class="card"><h3>${x.t} (${x.n})</h3>${x.hint?`<p class="muted">${x.hint}</p>`:''}<ul class="lst">${x.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>${x.n>x.items.length?`<p class="muted">… و${x.n-x.items.length} غيرها</p>`:''}</div>`).join('')}`;}
  /* ---------- printable report ---------- */
  function topStops(n){const m=new Map();R.recs.forEach(r=>{if(!(r.plan>0)||r.excluded||r.noKpi)return;const s=Math.max(0,r.plan-Math.max(0,r.run));let a=m.get(r.wc);if(!a)m.set(r.wc,a={wc:r.wc,dept:r.dept,v:0});a.v+=s;});return [...m.values()].filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,n);}
@@ -2916,7 +2917,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v32-20261206150825';window.__BUILD=BUILD;
+ const BUILD='v33-20261206154710';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
