@@ -309,7 +309,7 @@ function compute(S){
   const off=new Set(S.daysOff||[]), wk=new Set(Array.isArray(st.weekOff)?st.weekOff:[5,6]); const thr=Math.max(1,st.thr||1);
   const exl=(S.excl||[]).filter(e=>e.wc).map(e=>({w:norm(e.wc),lo:e.from==null?-1e9:e.from,hi:(e.from==null&&e.to==null)?1e9:(e.to==null?e.from:e.to)}));
   const inl=(Array.isArray(st.kpiIncl)?st.kpiIncl:[]).filter(e=>e&&e.wc&&e.from!=null).map(e=>({w:norm(e.wc),lo:e.from,hi:e.to==null?e.from:e.to}));
-  const theo=+st.theo||0, kw=norm(st.kw), frRule=st.frOn&&kw!=='';
+  const theo=+st.theo||0, kw=norm(st.kw), kwC=norm('كاملة'), frRule=st.frOn&&kw!=='';
   const recs=[], dayPlan=new Map();
   for(const m of S.map){
     const w=norm(m.name); if(!w||mapIdx.get(w)===undefined) continue;
@@ -320,7 +320,7 @@ function compute(S){
       if(rows){
         {
           let L=0,S_=0,idealSec=0,q=0,qk=0;
-          for(const r of rows){const h=+r.hrs||0; L+=h; if(norm(r.prod).startsWith('توقف')) S_+=h; idealSec+=(+r.qty||0)*(+r.cyc||0); q+=(+r.qty||0); if(frRule&&norm(r.prod).includes(kw)) qk+=(+r.qty||0);}
+          for(const r of rows){const h=+r.hrs||0; L+=h; if(norm(r.prod).startsWith('توقف')) S_+=h; idealSec+=(+r.qty||0)*(+r.cyc||0); q+=(+r.qty||0); if(frRule&&(norm(r.prod).includes(kwC)||norm(r.prod).includes(kw))) qk+=(+r.qty||0);}
           const run=(L-S_)*60, plan=ovr>0?Math.max(ovr,run):Math.max(st.shift,L*60);
           let qty=q, basis=idealSec;
           if(frRule&&m.dept==='قسم الثلاجات'){qty=qk;basis=qk*theo*60;}
@@ -1240,14 +1240,14 @@ function stgRows(d){return dayRows(d).filter(r=>!(r.x&&r.x.draft)&&!isStop(r)&&K
 function stgInfo(d){
   const rows=stgRows(d),q={m1:0,m2:0},items=[];let mins=0;
   rows.forEach(r=>{const nm=stgN(r.prod),g=stgModelOf(r.prod),qy=+r.qty||0,hr=+r.hrs||0;mins+=hr*60;
-    const cnt=nm.includes(stgN('تجميع'));
+    const cnt=nm.includes(stgN('كاملة'))||nm.includes(stgN('تجميع'));
     const st=STG_ALL.filter(s=>s.g===g&&s.kw.some(k=>nm.includes(stgN(k)))).map(s=>s.name);
     if(cnt)q[g]+=qy;
     items.push({prod:r.prod,qty:qy,hrs:hr,g:g,st:st,cnt:cnt});});
   return {rows:rows,items:items,q:q,mins:Math.round(mins*10)/10};
 }
 function stgCalc(d,pins){
-  const inf=stgInfo(d),total=Math.min(inf.mins,STG_CAP),list=[];
+  const inf=stgInfo(d),total=inf.mins,list=[];
   STG_DEF.forEach(g=>g.stages.forEach(s=>{const q=inf.q[g.g],t=stgMin(s.k);
     list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
   const T=Math.round(list.reduce((a,r)=>a+r.theo,0)*10)/10;
@@ -1273,7 +1273,7 @@ function stgStatus(e){return (e>=STG_TOL[0]&&e<=STG_TOL[1])?['تمام','good']:
 const stgEff=r=>r.act>0?r.theo/r.act*100:0;
 function stgCardHTML(m,d){
   if(!stgIsFridge(m))return '';
-  const inf=stgInfo(d),sv=stgSaved(d),list=stgList(d),over=inf.mins>STG_CAP;
+  const inf=stgInfo(d),sv=stgSaved(d),list=stgList(d),over=false;
   const h3='<h4 style="margin:14px 0 6px">توزيع ساعات اليوم على مراحل إنتاج الثلاجات <span class="muted" style="font-weight:400;font-size:11.5px">— '+esc(iso(d))+'</span></h4>';
   const cls=`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);margin-bottom:8px">
     <div class="muted" style="font-size:11.5px;margin-bottom:4px">التصنيف التلقائي من أسماء الأصناف: الطراز يُعرف من كلمة «طيبة»، والمرحلة من كلمات المرحلة في الاسم.</div>
@@ -1286,8 +1286,37 @@ function stgCardHTML(m,d){
     <div><div class="muted" style="font-size:11.5px">إجمالي ساعات اليوم (من صفوف التسجيل)</div>
       <div style="display:flex;align-items:baseline;gap:6px"><b style="font-size:19px;color:${over?'var(--bad)':'inherit'}">${r2(inf.mins/60)} س</b><span class="muted" style="font-size:11.5px">${r2(inf.mins)} دقيقة من 480</span></div>
       <div class="hb2" style="width:200px;height:8px;margin-top:4px"><i style="width:${bar}%;background:${over?'var(--bad)':'var(--good)'}"></i></div></div>
-    <div class="muted" style="font-size:11.5px">ثلاجات اليوم: عادي <b>${r2(inf.q.m1)}</b> · طيبة <b>${r2(inf.q.m2)}</b><br>العدد = كمية الصفوف التي يذكر اسمها «تجميع» (نفس تعريف الإنتاج الفعلي في مؤشر استغلال الطاقة).</div>
+    <div class="muted" style="font-size:11.5px">ثلاجات اليوم: عادي <b>${r2(inf.q.m1)}</b> · طيبة <b>${r2(inf.q.m2)}</b><br>العدد = كمية الصفوف التي يذكر اسمها «كاملة» أو «تجميع» (نفس تعريف الإنتاج الفعلي في مؤشر استغلال الطاقة).</div>
   </div>`;
+  let capBlock='';
+  if(inf.items.length){
+    const PAL=['#143a5c','#1b6ca8','#4f93c9','#18794e','#9a5b00','#7d93a8','#8a5ba8'];
+    const SHORT={unload:'تفريغ',asm:'تجميع',chg:'شحن',elec:'كهرباء',pack:'تغليف',tibAsm:'تجميع',tibCE:'شحن وكهرباء'};
+    const grp=new Map();
+    inf.items.forEach(it=>{
+      const ks=STG_ALL.filter(s=>s.g===it.g&&s.kw.some(k=>stgN(it.prod).includes(stgN(k)))).map(s=>s.k);
+      const names=[...new Set(ks.map(k=>SHORT[k]||k))];
+      const key=names.join(' + ')||'بدون مرحلة محددة';
+      const g=grp.get(key)||{label:key,qty:0,mins:0,one:names.length===1};
+      g.qty+=it.qty;g.mins+=it.hrs*60;grp.set(key,g);
+    });
+    const rows=[...grp.values()].sort((a,b)=>b.mins-a.mins);
+    const tot=rows.reduce((a,r)=>a+r.mins,0);
+    const theoK=+S.settings.theo||0, done=inf.q.m1+inf.q.m2, kpi=theoK>0?done*theoK/STG_CAP*100:0;
+    const segs=rows.map((r,i)=>{const p=STG_CAP>0?r.mins/STG_CAP*100:0;return '<i title="'+esc(r.label)+'" style="width:'+Math.min(100,p).toFixed(2)+'%;background:'+PAL[i%PAL.length]+'"></i>';}).join('');
+    capBlock='<div style="margin-top:10px;border-top:1px dashed var(--line);padding-top:8px">'
+      +'<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div style="font-weight:700;font-size:12.5px">نصيب كل مرحلة من وقتها المتاح ('+STG_CAP+' دقيقة للمرحلة)</div>'
+      +'<div class="muted" style="font-size:11.5px">كل مرحلة تُقاس على '+STG_CAP+' دقيقة خاصة بها — المراحل تعمل بالتوازي</div></div>'
+      +'<div class="hb2" style="height:14px;margin-top:6px">'+segs+'</div>'
+      +'<table style="width:100%;font-size:11.5px;margin-top:6px;border-collapse:collapse"><thead><tr><th style="text-align:right;padding:2px">المرحلة (من صفوف التسجيل)</th><th>ثلاجات</th><th>الدقائق</th><th>من '+STG_CAP+'</th><th style="width:34%">النسبة</th></tr></thead><tbody>'
+      +rows.map((r,i)=>{const p=STG_CAP>0?r.mins/STG_CAP*100:0;return '<tr style="border-top:1px solid var(--line)"><td style="padding:3px"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+PAL[i%PAL.length]+';margin-inline-end:5px"></span>'+esc(r.label)+(r.one?'':' <span class="muted" style="font-size:10px">(مراحل مسجّلة في صف واحد)</span>')+'</td>'
+        +'<td style="text-align:center">'+r2(r.qty)+'</td><td style="text-align:center"><b>'+r2(r.mins)+'</b></td><td style="text-align:center"><b>'+r2(p)+'%</b></td>'
+        +'<td><div class="hb2" style="height:8px;margin:0"><i style="width:'+Math.min(100,p).toFixed(2)+'%;background:'+PAL[i%PAL.length]+'"></i></div></td></tr>';}).join('')
+      +'<tr class="tot"><td class="dn">إجمالي دقائق اليوم</td><td style="text-align:center">'+r2(done)+'</td><td style="text-align:center">'+r2(tot)+'</td><td style="text-align:center">—</td><td></td></tr>'
+      +'</tbody></table>'
+      +'<div style="font-size:11.5px;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--soft)">مؤشر استغلال الطاقة: <b>'+r2(done)+'</b> ثلاجات مكتملة × <b>'+r2(theoK)+'</b> دقيقة ÷ '+STG_CAP+' = <b>'+r2(kpi)+'%</b> — الوقت النظري للثلاجة يُعدَّل من «الاستبعاد والإعدادات».</div>'
+      +'<div class="muted" style="font-size:11px;margin-top:4px">الدقائق من صفوف التسجيل الفعلي، وكل مرحلة تُقاس على 480 دقيقة خاصة بها لأن المراحل تعمل بالتوازي.</div></div>';
+  }
   const overStrip=over?`<div class="hs warn" style="margin-top:8px;display:block">ساعات اليوم المسجّلة ${r2(inf.mins/60)} س (${r2(inf.mins)} دقيقة) — زيادة ${r2(inf.mins-STG_CAP)} دقيقة عن الحد 480. التوزيع متوقف حتى تصحيح ساعات الصفوف أعلاه.</div>`:'';
   const btns=`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button type="button" class="pri" id="stg_dist" ${over?'disabled':''}>وزّع الساعات على المراحل</button>
     <button type="button" class="pri" id="stg_save" ${list&&!over?'':'disabled'}>حفظ التوزيع</button>
@@ -1314,7 +1343,7 @@ function stgCardHTML(m,d){
   }
   return `<div style="margin:12px 0;padding:10px;border:1px solid ${over?'var(--bad)':'var(--line)'};border-radius:10px;background:var(--soft)">
     <h4 style="margin:0 0 6px">مراحل إنتاج الثلاجة — توزيع ساعات اليوم</h4>
-    ${cls}${tot}${overStrip}${btns}${tbl}</div>`;
+    ${cls}${tot}${capBlock}${overStrip}${btns}${tbl}</div>`;
 }
 function stgWire(m,d){
   if(!stgIsFridge(m))return;
@@ -2917,7 +2946,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v33-20261206154710';window.__BUILD=BUILD;
+ const BUILD='v34-20261206160518';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
