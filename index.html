@@ -1448,6 +1448,13 @@ function stgPickWire(root,get,set){
   const a=$(root+' [data-stgall]');if(a)a.onclick=()=>{const g=stgPickModel($('#bd_prod')?$('#bd_prod').value:$('#fpr').value);set(STG_DEF.find(x=>x.g===g).stages.map(st=>st.k));$$(root+' [data-stg]').forEach(b=>b.classList.add('on'));};
   const c=$(root+' [data-stgclr]');if(c)c.onclick=()=>{set([]);$$(root+' [data-stg]').forEach(b=>b.classList.remove('on'));};
 }
+function stgImpliedKeys(prod,r){
+  const g=stgPickModel(prod||'');
+  if(r&&r.x&&Array.isArray(r.x.stg)&&r.x.stg.length)return r.x.stg.filter(k=>STG_ALL.some(z=>z.k===k&&z.g===g));
+  const nm=stgN(prod||''),cnt=nm.includes(stgN('كاملة'))||nm.includes(stgN('تجميع'));
+  if(cnt)return STG_DEF.find(x=>x.g===g).stages.map(st=>st.k);
+  return STG_ALL.filter(st=>st.g===g&&st.kw.some(k=>nm.includes(stgN(k)))).map(st=>st.k);
+}
 function stgRepaint(){
   const w=$('#bd_stgwrap');if(!w)return;
   const g=stgPickModel(BO.dr.prod||'');
@@ -1463,7 +1470,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   const rowH=r=>{const ix=S.data.indexOf(r),st=isStop(r),dft=r.x&&r.x.draft&&!(+r.qty||+r.hrs);
     return `<div class="brow ${st?'stp':''} ${dft?'dft':''}" data-ix="${ix}"><div class="brh"><b>${st?'توقف':dft?'مسودة — أدخل الكمية والساعات':'تسجيل'}</b><button type="button" class="mini del" data-bdel>حذف</button></div>
      ${st?`<div class="g2"><input data-bk="hrs" type="number" step="any" value="${r.hrs||''}" placeholder="ساعات"><input data-bx="cs" value="${esc((r.x&&r.x.cs)||'')}" placeholder="السبب"></div>`
-        :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div>`}</div>`;};
+        :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div><div class="rowstg" style="margin-top:6px">${stgPickHTML(r.prod,stgImpliedKeys(r.prod,r))}</div>`}</div>`;};
   el.innerHTML=`<div class="drh"><div><b style="font-size:16px">${esc(m.wc)}</b><div class="muted">${esc(m.dept)} — ${iso(d)}</div></div><span class="pl2 ${m.status}">${m.status==='part'?'ناقص '+rem+' س':STT[m.status]}</span></div>
    <div class="trk-sum" style="margin:8px 0 12px;grid-template-columns:repeat(3,1fr)"><div class="tile"><b>${r2(m.qty)}</b><span>كمية</span></div><div class="tile"><b>${r2(m.run)}</b><span>ساعات التشغيل</span></div><div class="tile"><b>${r2(m.stop)}</b><span>ساعات توقف</span></div></div>
    ${mtBlock}${stgCardHTML(m,d)}
@@ -1518,6 +1525,9 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
       if(r.x&&r.x.draft&&(+r.qty||+r.hrs))delete r.x.draft;
       if(inp.dataset.bk==='hrs'&&r.x&&+r.x.mt>0){r.x.mtMan=1;delete r.x.mtAuto;const mm=boardData(r.day).find(z=>z.n===K.norm(r.wc));if(mm){const s2=mtShare(mm,+r.x.mt);s2.out.forEach(p=>{p[0].hrs=p[1];p[0].x.mtAuto=1;delete p[0].x.mtMan;});}}
       save();recompute();redraw();drawDrawer();});
+    rw.querySelectorAll('.rowstg [data-stg]').forEach(b=>b.onclick=()=>{const k=b.dataset.stg,cur=new Set(stgImpliedKeys(r.prod,r));cur.has(k)?cur.delete(k):cur.add(k);r.x=r.x||{};if(cur.size)r.x.stg=[...cur];else delete r.x.stg;save();recompute();redraw();drawDrawer();});
+    const rA=rw.querySelector('.rowstg [data-stgall]');if(rA)rA.onclick=()=>{r.x=r.x||{};r.x.stg=STG_DEF.find(z=>z.g===stgPickModel(r.prod)).stages.map(st=>st.k);save();recompute();redraw();drawDrawer();};
+    const rC=rw.querySelector('.rowstg [data-stgclr]');if(rC)rC.onclick=()=>{if(r.x)delete r.x.stg;save();recompute();redraw();drawDrawer();};
     rw.querySelector('[data-bdel]').onclick=()=>{const k=S.data.indexOf(r);if(k<0)return;S.data.splice(k,1);save();recompute();redraw();undoToast(`تم الحذف: ${r.wc} — ${r.prod||'—'}`,()=>{S.data.splice(Math.min(k,S.data.length),0,r);save();recompute();redraw();});};});
   stgWire(m,d);}
 /* ---------- production log (السجل اليومي): any date / range / month, by item, by machine, or editable rows ---------- */
@@ -2980,7 +2990,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v36-20261207083921';window.__BUILD=BUILD;
+ const BUILD='v37-20261207085017';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
