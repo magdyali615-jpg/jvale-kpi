@@ -1424,6 +1424,16 @@ function stgCfgModal(d){
     STG.list=null;save();toast('✔ تم حفظ إعدادات المراحل');drawDrawer();},{once:true});
 }
 /* --- سطور المراحل في إجماليات مراكز العمل (منفصلة، لا تُضاف إلى إجمالي القسم) --- */
+function stgQtyByStage(from,to){
+  const out=new Map();
+  S.data.forEach(r=>{const d=r.day;if(!(d>=from&&d<=to))return;if(r.x&&r.x.draft)return;if(isStop(r))return;
+    if(K.norm(r.wc)!==K.norm(FR_WC))return;const qy=+r.qty||0;if(!(qy>0))return;
+    const g=stgPickModel(r.prod);
+    stgImpliedKeys(r.prod,r).forEach(k=>{const st=STG_ALL.find(z=>z.k===k&&z.g===g);if(!st)return;
+      let a=out.get(st.wc);if(!a)out.set(st.wc,a={wc:st.wc,name:st.name,qty:0,rows:0,days:new Set()});
+      a.qty+=qy;a.rows++;a.days.add(d);});});
+  return out;
+}
 function stgTotAggs(from,to,mode){
   const rec=stgRec(),days=Object.keys(rec).map(Number).filter(x=>x>=from&&x<=to&&rec[x]&&rec[x].m).sort((a,b)=>a-b);
   if(!days.length)return [];
@@ -1432,6 +1442,11 @@ function stgTotAggs(from,to,mode){
     const key=(mode==='day'?x+'|':'')+s.k;let a=by.get(key);
     if(!a){a={wc:s.wc,name:s.name,g:s.g,rows:0,qty:0,run:0,stop:0,hasH:false,stopT:0,days:new Set(),day:x,prod:null,n:K.norm(s.wc)};by.set(key,a);}
     a.rows++;a.run+=v/60;a.days.add(x);});});
+  const Q=stgQtyByStage(from,to);
+  STG_ALL.forEach(s=>{const q=Q.get(s.wc);if(!q)return;
+    const key=(mode==='day'?'':'')+s.k;let a=by.get(key);
+    if(!a){a={wc:s.wc,name:s.name,g:s.g,rows:0,qty:0,run:0,stop:0,hasH:false,stopT:0,days:new Set(),day:null,prod:null,n:K.norm(s.wc)};by.set(key,a);}
+    a.qty=q.qty;a.days=new Set([...a.days,...q.days]);if(!a.rows)a.rows=q.rows;});
   return [...by.values()];
 }
 function stgTotLines(from,to,mode,cell){
@@ -1742,13 +1757,16 @@ function drawTot(){const C=calcTotals(),m=TT.mode,sub=$('#tsub').checked;
   const pre=m==='wc'?1:2;const sumRow=(label,arr)=>{const s=arr.reduce((t,a)=>{const h=hv(a);return {rows:t.rows+a.rows,qty:t.qty+a.qty,run:t.run+a.run,stop:t.stop+a.stop,st:t.st+h.st,rec:t.rec+h.rec,oth:t.oth+h.oth};},{rows:0,qty:0,run:0,stop:0,st:0,rec:0,oth:0});
     return [label].concat(Array(pre).fill(''),[s.rows,'',r2(s.qty)],full?[r2(s.run),r2(s.st),r2(s.rec),r2(s.oth),r2(s.run+s.st)]:[r2(s.run),r2(s.stop),r2(s.run+s.stop)]);};
   const ord=d=>{const i=S.depts.indexOf(d);return i<0?99:i;},by=new Map();C.list.forEach(a=>{const d=deptOfN(a.n)||'—';if(!by.has(d))by.set(d,[]);by.get(d).push(a);});
+  const _sf=(TT.from!=null?TT.from:(S.settings.monthStart||0)),_st=(TT.to!=null?TT.to:R.eom);
+  const _sq=stgQtyByStage(_sf,_st),_sw=new Set([..._sq.keys()]);
+  C.list.forEach(a=>{const q=_sq.get(a.n);if(q){a.qty=q.qty;a.rows=q.rows;a.days=q.days;}});
   const out=[];let __stgAny=false;for(const d of [...by.keys()].sort((x,y)=>ord(x)-ord(y)||x.localeCompare(y))){by.get(d).forEach(a=>{out.push({c:cell(a),t:'r'});
     if(K.norm(a.wc)===K.norm(FR_WC)){const sf=(TT.from!=null?TT.from:(S.settings.monthStart||a.day)),st2=(TT.to!=null?TT.to:sf);const sg=stgTotLines(sf,st2,m,cell);
-      if(sg.lines.length){sg.lines.forEach(c=>out.push({c:c,t:'r'}));out.push({c:sumRow('إجمالي المراحل — من كارت التوزيع',sg.aggs),t:'s'});__stgAny=true;}}});if(sub)out.push({c:sumRow('إجمالي '+d,by.get(d)),t:'s'});}
+      if(sg.lines.length){sg.lines.forEach(c=>out.push({c:c,t:'r'}));out.push({c:sumRow('إجمالي المراحل — من كارت التوزيع',sg.aggs),t:'s'});__stgAny=true;}}});if(sub)out.push({c:sumRow('إجمالي '+d,by.get(d).filter(x=>!_sw.has(x.n))),t:'s'});}
   const tot=sumRow('الإجمالي الكلي',C.list);TT.last={cols,body:out.map(o=>o.c),tot,types:out.map(o=>o.t)};
   const fmt=v=>typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:2}):esc(v);
   $('#ttab').innerHTML=`<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${out.map(o=>`<tr class="${o.t==='s'?'subr':''}">${o.c.map((v,i)=>`<td class="${i===0?'dn':''}">${fmt(v)}</td>`).join('')}</tr>`).join('')}<tr class="tot">${tot.map((v,i)=>`<td class="${i===0?'dn':''}">${fmt(v)}</td>`).join('')}</tr></tbody>`;
-  $('#tcount').textContent=`${C.list.length} صف في الجدول — من ${C.rows.length} صف بيانات — الأرقام تراكمية للفترة${full?' — ساعات التوقف = المسجّل (صفوف توقف) + غير المسجّل والتلقائي، فالتشغيل + التوقف = الزمن المخطط (الوردية أو الساعات المسجلة إذا كانت أكثر)':''}`+(__stgAny?' — سطور «من كارت المراحل» منفصلة ولا تُضاف إلى إجمالي القسم لأنها نفس ساعات Refrigerator Production':'');
+  $('#tcount').textContent=`${C.list.length} صف في الجدول — من ${C.rows.length} صف بيانات — الأرقام تراكمية للفترة${full?' — ساعات التوقف = المسجّل (صفوف توقف) + غير المسجّل والتلقائي، فالتشغيل + التوقف = الزمن المخطط (الوردية أو الساعات المسجلة إذا كانت أكثر)':''}`+(__stgAny?' — كمية كل مرحلة = كمية الثلاجات المختارة لها في التوزيع، وسطور «من كارت المراحل» تفصيلها ولا تُضاف إلى إجمالي القسم حتى لا تتكرر نفس الثلاجة في كل مرحلة':'');
   const ch=runChecks(C),bad=ch.filter(c=>c.level==='warn').length;
   $('#tchk').innerHTML=`<div class="hs ${bad?'warn':'ok'}">${bad?`⚠ ${bad} تنبيه محتاج مراجعة`:'✔ لا توجد أخطاء في بيانات الفترة المحددة'}</div>`+ch.map(c=>`<details ${c.level==='warn'&&c.items.length?'open':''} class="chk ${c.level}"><summary>${c.level==='ok'?'✔':c.level==='warn'?'⚠':'ℹ'} ${esc(c.title)}${c.items.length?` — <b>${c.items.length}</b>`:''}</summary>${c.items.length?`<ul class="lst">${c.items.slice(0,60).map(i=>`<li>${esc(i)}</li>`).join('')}${c.items.length>60?`<li class="muted">... و${c.items.length-60} أيضًا</li>`:''}</ul>`:''}</details>`).join('');
   drawMulti(C.rows);}
@@ -2999,7 +3017,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v38-20261207085535';window.__BUILD=BUILD;
+ const BUILD='v39-20261207090304';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
