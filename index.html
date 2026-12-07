@@ -1495,7 +1495,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
     return `<div class="brow ${st?'stp':''} ${dft?'dft':''}" data-ix="${ix}"><div class="brh"><b>${st?'توقف':dft?'مسودة — أدخل الكمية والساعات':'تسجيل'}</b><button type="button" class="mini del" data-bdel>حذف</button></div>
      ${st?`<div class="g2"><input data-bk="hrs" type="number" step="any" value="${r.hrs||''}" placeholder="ساعات"><input data-bx="cs" value="${esc((r.x&&r.x.cs)||'')}" placeholder="السبب"></div>`
         :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div><div class="rowstg" style="margin-top:6px">${stgPickHTML(r.prod,stgImpliedKeys(r.prod,r))}</div>`}</div>`;};
-  el.innerHTML=`<div class="drh"><div><b style="font-size:16px">${esc(m.wc)}</b><div class="muted">${esc(m.dept)} — ${iso(d)}</div></div><span class="pl2 ${m.status}">${m.status==='part'?'ناقص '+rem+' س':STT[m.status]}</span></div>
+  el.innerHTML=`<div class="drh"><div><b style="font-size:16px">${esc(m.wc)}</b><div class="muted">${esc(m.dept)} — ${iso(d)}</div></div><span class="row" style="gap:6px;align-items:center"><span class="pl2 ${m.status}">${m.status==='part'?'ناقص '+rem+' س':STT[m.status]}</span><button type="button" class="mini del" id="bd_wipe">حذف بيانات الماكينة اليوم</button></span></div>
    <div class="trk-sum" style="margin:8px 0 12px;grid-template-columns:repeat(3,1fr)"><div class="tile"><b>${r2(m.qty)}</b><span>كمية</span></div><div class="tile"><b>${r2(m.run)}</b><span>ساعات التشغيل</span></div><div class="tile"><b>${r2(m.stop)}</b><span>ساعات توقف</span></div></div>
    ${mtBlock}${stgCardHTML(m,d)}
    <h4 style="margin-top:4px">المسجَّل اليوم <span class="muted">(قابل للتعديل مباشرة)</span></h4>${m.rows.length?m.rows.map(rowH).join(''):'<p class="muted" style="margin:0 0 8px">لا يوجد تسجيل لهذه الماكينة في هذا اليوم حتى الآن</p>'}
@@ -1542,6 +1542,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
     BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:'',stg:[]};S.data.push(o);S.settings.lastEntryDay=d;save();recompute();
     if(go){const L=boardData(d).filter(z=>(!BO.dept||z.dept===BO.dept)&&(z.status==='todo'||z.status==='draft'||z.status==='part')&&z.n!==m.n),all=boardData(d),i=all.findIndex(z=>z.n===m.n),nx=all.slice(i+1).concat(all.slice(0,i)).find(z=>L.some(l=>l.n===z.n));if(nx)BO.sel=nx.n;}
     redraw();toast(`✔ ${o.wc} — ${o.prod||'—'} — كمية ${o.qty} — ${o.hrs} س`);if(w.length)toast('⚠ '+w.join(' — '),'warn');setTimeout(()=>{const f=$('#bd_prod');if(f)f.focus();},30);};
+  if($('#bd_wipe'))$('#bd_wipe').onclick=()=>mvWipeDay(m.wc,d);
   $('#bd_save').onclick=()=>save1(false);$('#bd_next').onclick=()=>save1(true);
   $('#bd_stop').onclick=()=>{const h=+$('#bd_sh').value;if(!(h>0))return toast('أدخل ساعات التوقف','warn');const cs=$('#bd_cs').value.trim();S.data.push({wc:m.wc,day:d,prod:'توقف',cyc:0,qty:0,hrs:h,x:cs?{cs}:null});BO.dr.cs='';save();recompute();redraw();toast(`✔ توقف ${h} س — ${m.wc}${cs?' — '+cs:''}`);};
   $$('#bdrawer .brow').forEach(rw=>{const r=S.data[+rw.dataset.ix];if(!r)return;
@@ -1598,8 +1599,86 @@ function bindLG(){const redo=()=>{LG.lim=LG.view==='rows'?60:40;drawLG();};
   const xl=rows=>{const dr=dataFormatRows(rows.filter(r=>!(r.x&&r.x.draft))),ws=XLSX.utils.aoa_to_sheet([DHEAD].concat(dr));dr.forEach((r,i)=>{[[1,'yyyy-mm-dd'],[3,'yyyy-mm-dd']].forEach(([c,z])=>{const ad=XLSX.utils.encode_cell({r:i+1,c}),s=isoToSer(r[c]);if(s)ws[ad]={t:'n',v:s,z};});});const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Data');saveXlsx(wb,'KPI_Data.xlsx');};
   $('#lgxl').onclick=()=>xl(lgRows());$('#lgxa').onclick=()=>xl(S.data);drawLG();}
 function bindBoard(){$('#bdept').onchange=e=>{BO.dept=e.target.value;drawBoard();};$('#bq').oninput=e=>{BO.q=e.target.value;drawBoard();};}
+
+/* ---- v40: move rows between days / clear a machine's day, with a backup first ---- */
+const MVK='jv_bk_v1';
+function mvBackup(label){
+  try{let a=JSON.parse(localStorage.getItem(MVK)||'[]');
+    a.unshift({ts:Date.now(),label:label,rows:S.data.length,data:S.data});
+    while(a.length>3)a.pop();
+    localStorage.setItem(MVK,JSON.stringify(a));return a[0].ts;}catch(e){return 0;}
+}
+function mvLast(){try{const a=JSON.parse(localStorage.getItem(MVK)||'[]');return a[0]||null;}catch(e){return null;}}
+function mvLastLine(){
+  const b=mvLast();if(!b)return 'لا توجد نسخة احتياطية بعد';
+  const d=new Date(b.ts);
+  return 'آخر نسخة احتياطية: '+d.toLocaleString('ar-EG')+' — '+b.rows+' صف ('+(b.label||'')+')';
+}
+function mvDownloadLast(){
+  const b=mvLast();if(!b)return toast('لا توجد نسخة احتياطية بعد','warn');
+  const blob=new Blob([JSON.stringify({ts:b.ts,label:b.label,data:b.data},null,0)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='backup-'+new Date(b.ts).toISOString().slice(0,19).replace(/[:T]/g,'-')+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+}
+function mvModal(html){const o=document.createElement('div');o.className='modal';
+  o.innerHTML='<div class="mbox" style="max-width:680px;width:94%;max-height:86vh;overflow:auto">'+html+'</div>';
+  document.body.appendChild(o);return o;}
+function mvOpen(){
+  const dftFrom=entryDay(), dftTo=dftFrom-1;
+  const depts=[...new Set(S.map.map(m=>m.dept).filter(Boolean))].sort();
+  const macs=[...new Set(S.map.map(m=>m.name).filter(Boolean))].sort();
+  const o=mvModal(`<h3 style="margin:0 0 8px">نقل صفوف من يوم ليوم</h3>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div><label>من يوم</label><input type="date" id="mvf" value="${iso(dftFrom)}"></div>
+      <div><label>إلى يوم</label><input type="date" id="mvt" value="${iso(dftTo)}"></div>
+      <div><label>القسم</label><select id="mvd"><option value="">كل الأقسام</option>${depts.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div>
+      <div><label>الماكينة</label><select id="mvm"><option value="">كل الماكينات</option>${macs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+    </div>
+    <div id="mvp" class="muted" style="margin:10px 0;font-size:12.5px"></div>
+    <div id="mvl" style="max-height:180px;overflow:auto;font-size:12px"></div>
+    <div class="row" style="margin-top:10px;justify-content:space-between;align-items:center">
+      <span class="muted" style="font-size:11.5px">${esc(mvLastLine())}</span>
+      <span class="row" style="gap:6px"><button type="button" id="mvbk">تنزيل آخر نسخة</button><button type="button" class="del" id="mvc">إلغاء</button><button type="button" class="pri" id="mvgo">نقل</button></span>
+    </div>`);
+  const q=s=>o.querySelector(s);
+  const sel=()=>{const f=isoToSer(q('#mvf').value),t=isoToSer(q('#mvt').value),dp=q('#mvd').value,mc=q('#mvm').value;
+    const rows=S.data.filter(r=>r.day===f&&(!dp||deptOfN(K.norm(r.wc))===dp)&&(!mc||K.norm(r.wc)===K.norm(mc)));
+    const wcs=[...new Set(rows.map(r=>r.wc))];
+    q('#mvp').innerHTML='<b>'+rows.length+' صف</b> من '+wcs.length+' ماكينة — '+(f?iso(f):'—')+' ← '+(t?iso(t):'—')
+      +(rows.length?'':' <span style="color:var(--warn)">لا يوجد صفوف بهذا الاختيار</span>');
+    q('#mvl').innerHTML=rows.length?('<table class="kt" style="width:100%;font-size:11.5px"><tbody>'+rows.slice(0,60).map(r=>`<tr><td>${esc(String(r.wc))}</td><td>${esc(String(r.prod||'').slice(0,34))}</td><td style="text-align:center">${r2(+r.qty||0)}</td><td style="text-align:center">${r2(+r.hrs||0)}</td></tr>`).join('')+(rows.length>60?`<tr><td colspan="4" class="muted">… و${rows.length-60} صف كمان</td></tr>`:'')+'</tbody></table>'):'';
+    return {rows,f,t};};
+  ['#mvf','#mvt','#mvd','#mvm'].forEach(k=>{q(k).onchange=sel;q(k).oninput=sel;});
+  sel();
+  q('#mvc').onclick=()=>o.remove();
+  q('#mvbk').onclick=mvDownloadLast;
+  q('#mvgo').onclick=async()=>{
+    const {rows,f,t}=sel();
+    if(!rows.length)return toast('لا يوجد صفوف للنقل','warn');
+    if(!(f&&t)||f===t)return toast('اختر يومين مختلفين','warn');
+    if(!await ask(`نقل ${rows.length} صف من ${iso(f)} إلى ${iso(t)}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
+    const ts=mvBackup('قبل نقل '+rows.length+' صف من '+iso(f)+' إلى '+iso(t));
+    rows.forEach(r=>{r.day=t;});
+    S.settings.lastEntryDay=t;
+    save();recompute();redraw();o.remove();
+    toast('✔ تم نقل '+rows.length+' صف إلى '+iso(t)+(ts?' — نسخة احتياطية محفوظة':''));
+    try{EN.day=t;if($('#eday'))$('#eday').value=iso(t);}catch(e){}
+  };
+}
+function mvWipeDay(wc,day){
+  const rows=S.data.filter(r=>r.day===day&&K.norm(r.wc)===K.norm(wc));
+  if(!rows.length)return toast('لا يوجد صفوف لهذه الماكينة في هذا اليوم','warn');
+  ask(`حذف كل بيانات «${wc}» في ${iso(day)}؟\n${rows.length} صف — هيتم أخذ نسخة احتياطية كاملة قبل الحذف.`).then(ok=>{
+    if(!ok)return;
+    const ts=mvBackup('قبل حذف '+rows.length+' صف من '+wc+' — '+iso(day));
+    S.data=S.data.filter(r=>!(r.day===day&&K.norm(r.wc)===K.norm(wc)));
+    save();recompute();redraw();drawDrawer();
+    toast('✔ تم حذف '+rows.length+' صف من '+wc+(ts?' — نسخة احتياطية محفوظة':''));
+  });
+}
 function viewEntry(){const d=entryDay();
-  return `<div class="card hotc"><div class="row"><h3 style="margin:0">تسجيل البيانات</h3><label>اليوم</label><button id="dprev">◀</button><input type="date" id="eday" value="${iso(d)}"><button id="dnext">▶</button><button id="dlast">آخر يوم مسجل</button><span id="esum" class="muted"></span><span style="flex:1"></span><button id="fprep">تجهيز اليوم من يوم سابق</button><button id="fclr" class="del">حذف المسودات الفارغة</button></div>
+  return `<div class="card hotc"><div class="row"><h3 style="margin:0">تسجيل البيانات</h3><label>اليوم</label><button id="dprev">◀</button><input type="date" id="eday" value="${iso(d)}"><button id="dnext">▶</button><button id="dlast">آخر يوم مسجل</button><span id="esum" class="muted"></span><span style="flex:1"></span><button id="fprep">تجهيز اليوم من يوم سابق</button><button id="fmv">نقل صفوف من يوم ليوم</button><button id="fclr" class="del">حذف المسودات الفارغة</button></div>
   <div class="eprog"><div class="hb2"><i id="epb"></i></div><span id="ept" class="muted"></span></div></div>
   <div class="card"><div class="row"><h3 style="margin:0">لوحة الماكينات</h3><select id="bdept"></select><input id="bq" placeholder="🔍 ماكينة" style="width:170px"><span id="bst" class="row" style="margin:0"></span></div>
    <div class="board"><div id="bgrid"></div><div id="bdrawer" class="drawer"></div></div></div>
@@ -1673,6 +1752,7 @@ function bindEntry(){const set=()=>{drawProducts();drawEntrySummary();drawEntryR
   $('#fstop').onclick=async()=>{const wc=$('#fwc').value.trim();if(!wc)return toast('أدخل أو اختر مركز العمل الأول','warn');const known=S.map.some(m=>K.norm(m.name)===K.norm(wc));if(!known)return toast('مركز العمل غير موجود في الخريطة — ضيفه الأول','warn');
     const c=await askText('سبب التوقف (اختياري)','لا يوجد اوردرات');if(c===null)return;addRow({wc,day:entryDay(),prod:'توقف',cyc:0,qty:0,hrs:S.settings.shift/60,x:c?{cs:c}:null});};
   $('#fdup').onclick=()=>{const r=dayRows(entryDay()).filter(x=>!(x.x&&x.x.draft)).pop();if(!r)return toast('لا يوجد صف نكرره','warn');$('#fwc').value=r.wc;onWc();$('#fpr').value=r.prod;$('#fcy').value=r.cyc||'';$('#fqt').value='';$('#fhr').value='';$('#fqt').focus();toast('تم نسخ مركز العمل والصنف وزمن الدورة — أدخل الكمية والساعات');};
+  if($('#fmv'))$('#fmv').onclick=mvOpen;
   $('#fprep').onclick=async()=>{const d=entryDay();const ds=[...new Set(S.data.filter(r=>r.day<d&&!(r.x&&r.x.draft)).map(r=>r.day))].sort((a,b)=>b-a);if(!ds.length)return toast('لا يوجد يوم سابق تتوفر فيه بيانات','warn');
     const src=ds[0];if(!await ask(`تجهيز صفوف فارغة (مسودة) من يوم ${iso(src)} لليوم ${iso(d)}؟ تُملأ تلقائيًا بالماكينة والصنف وزمن الدورة، وتقتصر مهمتك على إدخال الكمية والساعات.`))return;
     const have=new Set(dayRows(d).map(r=>K.norm(r.wc)));let n=0;for(const r of S.data.filter(x=>x.day===src&&!(x.x&&x.x.draft)&&K.norm(x.prod)!=='توقف')){if(have.has(K.norm(r.wc)))continue;S.data.push({wc:r.wc,day:d,prod:r.prod,cyc:r.cyc,qty:0,hrs:0,x:{draft:1}});n++;}
@@ -3017,7 +3097,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v39-20261207090304';window.__BUILD=BUILD;
+ const BUILD='v40-20261207092036';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
