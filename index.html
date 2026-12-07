@@ -252,6 +252,15 @@ table.kt th.srt{cursor:pointer;user-select:none}table.kt th.srt::after{content:'
 .prt h3,.prt h4{color:#143a5c}
 .tab[data-t=plan]{--ic:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='5'%20y='4'%20width='14'%20height='17'%20rx='2'/%3E%3Cpath%20d='M9%204V3h6v1M9%209h6M9%2013h6M9%2017h4'/%3E%3C/svg%3E")}
 
+
+/* v38: machine tiles = compact selector strip on top, record block below at full width */
+.board{display:flex!important;flex-direction:column!important;gap:12px!important;align-items:stretch!important}
+#bgrid{order:1;max-height:310px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft)}
+#bdrawer{order:2}
+.bcards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:8px!important}
+#bgrid .mc{padding:8px 10px!important}
+#bdrawer.drawer{position:static!important;max-height:none!important;width:auto!important;overflow:visible!important;box-shadow:none!important;border-radius:14px}
+#bdrawer .drh b{font-size:19px!important}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -2990,7 +2999,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v37-20261207085017';window.__BUILD=BUILD;
+ const BUILD='v38-20261207085535';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
