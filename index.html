@@ -630,18 +630,18 @@ function mtCalc0(method){const ps=mtProd(),mt=R.monthTable(),avg=method==='avg'|
     const wcs=[...wm.values()].filter(w=>w.dept===m.dept).map(w=>{const x=dly?dMean(w.rs.map(r=>({dept:r.dept,day:r.day,u:r.cap>0?r.qty/r.cap:null,p:r.run>0?r.ideal/r.run:null,a:r.plan>0?r.run/r.plan:null}))):dbAggM(w.rs,ps);return {wc:w.wc,n:w.rs.length,u:x.u,p:x.p,a:x.a};}).sort((a,b)=>a.wc.localeCompare(b.wc));
     return {dept:m.dept,n:rows.filter(x=>x.plan>0).length,u:t.u,p:t.p,a:t.a,wcs};});
   const live=depts.filter(d=>d.u!=null||d.p!=null||d.a!=null);
-  const mk=(use)=>{if(avg){const f=k=>{const a=depts.map(d=>d[k]==null?null:(use?d[k]/TGM[k]:d[k])).filter(v=>v!=null);return [mtMean(a),a.length];};const [u,nu]=f('u'),[p,np]=f('p'),[a,na]=f('a');return {u,p,a,nu,np,na,n:live.length};}
+  const mk=(use)=>{if(avg){const f=k=>{if(!live.length)return [null,0];const a=depts.map(d=>(use?(d[k]==null?0:d[k]/TGM[k]):(d[k]==null?0:d[k])));return [mtMean(a),a.length];};const [u,nu]=f('u'),[p,np]=f('p'),[a,na]=f('a');return {u,p,a,nu,np,na,n:depts.length};}
     const t=dbAggM(R.log,ps);return {u:t.u,p:t.p,a:t.a,nu:live.length,np:live.length,na:live.length,n:live.length};};
   const plantV=mk(false),plant=ach&&avg?mk(true):plantV;
   return {avg,ach:ach&&avg,depts,plant,plantV,per:R.pLabel,
-    note:dly?('قيمة كل قسم = متوسط النسب اليومية لأيام '+R.pWord+' (الأيام الفارغة لا تدخل) — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن).'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':'')):avg?'قيمة كل قسم = مجموع الأرقام اليومية (البسط) ÷ مجموع المقامات اليومية لأيام '+R.pWord+' — كما تُدخلها في جدول البوابة اليومي — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن، من غير ترجيح بالكمية أو الزمن).'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':''):'قيمة كل قسم وإجمالي المصنع = مجموع البسط ÷ مجموع المقام لكل '+R.pWord+' (طريقة الإكسل). مراكز العمل المعلّمة «خارج المؤشرات» غير داخلة هنا.'};}
+    note:dly?('قيمة كل قسم = متوسط النسب اليومية لأيام '+R.pWord+' (الأيام الفارغة لا تدخل) — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن) والقسم الذي لا توجد له بيانات في الفترة يُحسب صفرًا، ومقام المتوسط عدد الأقسام كلها.'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':'')):avg?'قيمة كل قسم = مجموع الأرقام اليومية (البسط) ÷ مجموع المقامات اليومية لأيام '+R.pWord+' — كما تُدخلها في جدول البوابة اليومي — وإجمالي المصنع = متوسط قيم الأقسام (كل قسم بنفس الوزن، من غير ترجيح بالكمية أو الزمن) والقسم الذي لا توجد له بيانات في الفترة يُحسب صفرًا، ومقام المتوسط عدد الأقسام كلها.'+(ach?' المعروض هنا متوسط نسب الإنجاز (القيمة ÷ المستهدف).':''):'قيمة كل قسم وإجمالي المصنع = مجموع البسط ÷ مجموع المقام لكل '+R.pWord+' (طريقة الإكسل). مراكز العمل المعلّمة «خارج المؤشرات» غير داخلة هنا.'};}
 /* ---------- export: source workbook for uploading each department's daily table to the management portal ---------- */
 function buildPortalWb(sel,withSum){const pick=n=>!sel||sel.has(n),wantSum=withSum!==false;const per=iso(R.pFrom).slice(0,7),r1=v=>Math.round((+v||0)*10)/10,wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
   const byDept=new Map(),cnt=new Map();
   R.log.forEach(r=>{if(!(r.plan>0))return;let a=byDept.get(r.dept);if(!a)byDept.set(r.dept,a=[]);a.push(r);});
   R.recs.forEach(r=>{if(!(r.plan>0)||r.noKpi)return;const k=r.dept+'|'+r.day;let c=cnt.get(k);if(!c)cnt.set(k,c={n:0,au:0});c.n++;if(r.auto)c.au++;});
   const C=mtCalc('avg'),P=C.ach?C.plant:C.plantV,pc=v=>v==null?'':r1(v*100),ps=mtProd(),hp=r=>MT.avail==='all'||ps.has(r.dept+'\u0001'+r.day);
-  const sum=[['ملف رفع مؤشرات الأداء إلى البوابة — شهر '+per],['القيم محسوبة بنفس طريقة البوابة: القسم = مجموع البسط ÷ مجموع المقام لأيام الشهر، وإجمالي المصنع = متوسط الأقسام.'+(MT.avail==='all'?'':' التوافر: الزمن المخطط يُحسب لأيام الإنتاج فقط.')],[],['القسم','أيام محسوبة','استغلال الطاقة %','الأداء %','التوافر %']];
+  const sum=[['ملف رفع مؤشرات الأداء إلى البوابة — شهر '+per],['القيم محسوبة بنفس طريقة البوابة: القسم = مجموع البسط ÷ مجموع المقام لأيام الشهر، وإجمالي المصنع = متوسط الأقسام كلها (القسم الذي لا توجد له بيانات يُحسب صفرًا).'+(MT.avail==='all'?'':' التوافر: الزمن المخطط يُحسب لأيام الإنتاج فقط.')],[],['القسم','أيام محسوبة','استغلال الطاقة %','الأداء %','التوافر %']];
   C.depts.forEach(d=>{if(byDept.has(d.dept)&&pick(d.dept))sum.push([d.dept,d.n,pc(d.u),pc(d.p),pc(d.a)]);});
   sum.push(['إجمالي المصنع (متوسط '+P.n+' قسم'+(C.ach?' — الاستغلال = متوسط نسب الإنجاز ÷85%':'')+')','',pc(P.u),pc(P.p),pc(P.a)],[],
     ['طريقة الرفع'],['1) افتح المؤشر في البوابة ثم «جدول الإدخال اليومي» واختر نفس الشهر.'],['2) من ورقة القسم انسخ عمودي البسط والمقام لكل مؤشر (الأعمدة الملوّنة بعناوين المؤشر) والصقهما في جدول البوابة.'],
@@ -791,7 +791,7 @@ const mtProd=()=>{const s=new Set();R.log.forEach(r=>{if(r.run>0)s.add(r.dept+'\
 function dbAggM(rows,ps){const t={qty:0,cap:0,ideal:0,run:0,plan:0,planA:0};rows.forEach(r=>{t.qty+=r.qty;t.cap+=r.cap;t.ideal+=r.ideal;t.run+=r.run;t.plan+=r.plan;t.planA+=(MT.avail==='all'||ps.has(r.dept+'\u0001'+r.day))?r.plan:0;});return Object.assign(t,{u:t.cap?t.qty/t.cap:null,p:t.run?t.ideal/t.run:null,a:t.planA?t.run/t.planA:null});}
 function mtPlantOf(Rx){const ps=new Set();Rx.log.forEach(r=>{if(r.run>0)ps.add(r.dept+'\u0001'+r.day);});
   const depts=Rx.monthTable().map(m=>{const t=dbAggM(Rx.log.filter(x=>x.dept===m.dept),ps);return {dept:m.dept,u:t.u,p:t.p,a:t.a,qty:t.qty,cap:t.cap,ideal:t.ideal,run:t.run,run2:t.run,plan:t.planA};});
-  const ach=MT.basis==='ach',mean=k=>{const v=depts.filter(d=>d.u!=null||d.p!=null||d.a!=null).map(d=>d[k]==null?null:(ach&&k==='u'?d[k]/TGM.u:d[k])).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null;};
+  const ach=MT.basis==='ach',live=depts.some(d=>d.u!=null||d.p!=null||d.a!=null),mean=k=>{if(!live)return null;const v=depts.map(d=>(d[k]==null?0:(ach&&k==='u'?d[k]/TGM.u:d[k])));return v.reduce((s,x)=>s+x,0)/v.length;};
   return {depts,ach,plant:{u:mean('u'),p:mean('p'),a:mean('a')}};}
 function dbAgg(rows){const t={qty:0,cap:0,ideal:0,run:0,plan:0};rows.forEach(r=>{t.qty+=r.qty;t.cap+=r.cap;t.ideal+=r.ideal;t.run+=r.run;t.plan+=r.plan;});return Object.assign(t,{u:t.cap?t.qty/t.cap:null,p:t.run?t.ideal/t.run:null,a:t.plan?t.run/t.plan:null});}
 function dbSeries(){const g=new Map();R.log.forEach(r=>{let a=g.get(r.day);if(!a){a=[];g.set(r.day,a);}a.push(r);});return R.validDays.map(d=>Object.assign({d},dbAgg(g.get(d)||[])));}
@@ -3097,7 +3097,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v40-20261207092036';window.__BUILD=BUILD;
+ const BUILD='v41-20261207155831';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
