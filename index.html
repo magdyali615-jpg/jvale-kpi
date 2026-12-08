@@ -1666,8 +1666,10 @@ function mvOpen(){
     CUR=[];S.data.forEach((r,i)=>{if(r.day===f&&(!dp||deptOfN(K.norm(r.wc))===dp)&&(!mc||K.norm(r.wc)===K.norm(mc)))CUR.push(i);});
     [...SEL].forEach(i=>{if(CUR.indexOf(i)<0)SEL.delete(i);});
     const wcs=[...new Set(CUR.map(i=>S.data[i].wc))];
-    q('#mvp').innerHTML='<b>'+CUR.length+' صف</b> من '+wcs.length+' ماكينة في '+(f?iso(f):'—')+' — إلى '+(t?iso(t):'—')
+    const sameDay=!!(f&&t&&f===t);
+    q('#mvp').innerHTML='<b>'+CUR.length+' صف</b> من '+wcs.length+' ماكينة في '+(f?iso(f):'—')+' — '+(sameDay?'نفس اليوم':'إلى '+(t?iso(t):'—'))
       +(dc?' <span style="color:var(--acc)">← ماكينة «'+esc(dc)+'»</span>':' <span class="muted">← نفس ماكينة كل صف</span>')
+      +(sameDay&&!dc?' <span style="color:var(--warn)">— اختر ماكينة وجهة</span>':'')
       +(CUR.length?'':' <span style="color:var(--warn)">لا يوجد صفوف بهذا الاختيار</span>');
     paint();
     return {f,t,dc};};
@@ -1682,14 +1684,15 @@ function mvOpen(){
   q('#mvgo').onclick=async()=>{
     const {f,t,dc}=sel();const rows=picked().map(i=>S.data[i]);
     if(!rows.length)return toast('حدد الصفوف اللي تتقل الأول','warn');
-    if(!(f&&t)||f===t)return toast('اختر يومين مختلفين','warn');
-    const where=iso(t)+(dc?' على ماكينة «'+dc+'»':' على نفس ماكينة كل صف');
-    if(!await ask(`نقل ${rows.length} صف من ${iso(f)} إلى ${where}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
-    const ts=mvBackup('قبل نقل '+rows.length+' صف من '+iso(f)+' إلى '+where);
+    if(!(f&&t))return toast('اختر يوم المصدر ويوم الوجهة','warn');
+    if(f===t&&!dc)return toast('نفس اليوم — اختر ماكينة وجهة مختلفة','warn');
+    const where=(f===t?'داخل '+iso(f):'من '+iso(f)+' إلى '+iso(t))+(dc?' على ماكينة «'+dc+'»':' على نفس ماكينة كل صف');
+    if(!await ask(`نقل ${rows.length} صف ${where}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
+    const ts=mvBackup('قبل نقل '+rows.length+' صف '+where);
     rows.forEach(r=>{r.day=t;if(dc)r.wc=dc;});
     S.settings.lastEntryDay=t;
     save();recompute();redraw();o.remove();
-    toast('✔ تم نقل '+rows.length+' صف إلى '+where+(ts?' — نسخة احتياطية محفوظة':''));
+    toast('✔ تم نقل '+rows.length+' صف '+where+(ts?' — نسخة احتياطية محفوظة':''));
     try{EN.day=t;if($('#eday'))$('#eday').value=iso(t);}catch(e){}
   };
 }
@@ -3134,7 +3137,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v46-20261208093100';window.__BUILD=BUILD;
+ const BUILD='v47-20261208093300';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
