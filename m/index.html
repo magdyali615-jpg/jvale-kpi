@@ -263,8 +263,7 @@ table.kt th.srt{cursor:pointer;user-select:none}table.kt th.srt::after{content:'
 #bgrid .mc{padding:8px 10px!important}
 #bdrawer.drawer{position:static!important;max-height:none!important;width:auto!important;overflow:visible!important;box-shadow:none!important;border-radius:14px}
 #bdrawer .drh b{font-size:19px!important}
-</style><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});}</script><style id="m-ui">
-/* ================= Jvale mobile UI (v50) ================= */
+</style><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});}</script><style id="m-ui">/* ================= Jvale mobile UI (v50) ================= */
 :root[data-theme="light"]{
   --bg:#f2f4f7;--card:#ffffff;--ink:#1a2530;--mut:#66727f;--pri:#143a5c;--acc:#1b6ca8;
   --line:#e2e8ef;--soft:#eef4fa;--good:#18794e;--bad:#b3261e;--warn:#9a5b00;
@@ -385,6 +384,12 @@ table.mcards input,table.mcards select{min-height:38px!important;font-size:15px!
 #view img{max-width:100%}
 .tw table{min-width:100%}
 
+/* header wrap fix (mobile) */
+@media (max-width:760px){
+ header{flex-wrap:wrap!important}
+ header h1{flex:1 1 100%!important;min-width:0}
+ header .pill{max-width:calc(100% - 100px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -3271,7 +3276,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v50-20261208150000';window.__BUILD=BUILD;
+ const BUILD='v51-20261208152000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3795,8 +3800,7 @@ setInterval(()=>{if(isOwner()&&tokGet()&&!window.__fallback&&cloudReady()&&!QS.l
 render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
 })();
 </script>
-<script id="m-shell">
-/* ================= Jvale mobile shell (v50) ================= */
+<script id="m-shell">/* ================= Jvale mobile shell (v50) ================= */
 (function(){
   var W=document.documentElement, TKEY='jvale-theme';
   function savedTheme(){try{return localStorage.getItem(TKEY)==='dark'?'dark':'light'}catch(e){return 'light'}}
@@ -3820,7 +3824,7 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   };
   applyTheme(savedTheme());
 
-  function tabNow(){try{return (typeof tab!=='undefined')?tab:''}catch(e){return ''}}
+  function tabNow(){try{var o=document.querySelector('.tab.on[data-t]');if(o)return o.dataset.t;return (typeof tab!=='undefined')?tab:''}catch(e){return ''}}
   function canGo(k){try{return (typeof tabAllowed==='function')?tabAllowed(k):true}catch(e){return true}}
 
   /* ---------- app bar ---------- */
@@ -3848,10 +3852,11 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   document.body.appendChild(sheet);
   var tiles=sheet.querySelector('#mtiles'), act=sheet.querySelector('#mact');
 
+  function refresh(){try{decorate(document.getElementById('view'));sync();}catch(e){}}
   function go(k){
-    try{ tab=k; if(typeof render==='function')render(); }catch(e){}
+    try{ var s=document.querySelector('.tab[data-t="'+k+'"]'); if(s){ s.click(); } }catch(e){}
     sheet.classList.remove('on');
-    sync();
+    sync(); setTimeout(refresh,150); setTimeout(refresh,700);
   }
   nav.querySelectorAll('button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
   sheet.querySelector('.mscrim').onclick=function(){sheet.classList.remove('on')};
@@ -3995,6 +4000,10 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   setTimeout(function(){
     try{takeFileActions();buildTiles();decorate(document.getElementById('view'));sync();}catch(e){}
   },60);
+  var moT=null;
+  try{
+    var mo=new MutationObserver(function(){clearTimeout(moT);moT=setTimeout(refresh,250);});
+    var vw=document.getElementById('view'); if(vw) mo.observe(vw,{childList:true,subtree:false});
+  }catch(e){}
 })();
-
 </script></body></html>
