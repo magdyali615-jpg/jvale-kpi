@@ -1645,26 +1645,46 @@ function mvOpen(){
       <div><label>الماكينة</label><select id="mvm"><option value="">كل الماكينات</option>${macs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
     </div>
     <div id="mvp" class="muted" style="margin:10px 0;font-size:12.5px"></div>
-    <div id="mvl" style="max-height:180px;overflow:auto;font-size:12px"></div>
+    <div class="row" style="gap:8px;align-items:center;margin-bottom:6px">
+      <button type="button" id="mvall">تحديد الكل</button>
+      <button type="button" id="mvnone">إلغاء التحديد</button>
+      <span id="mvsel" class="muted" style="font-size:12px"></span>
+    </div>
+    <div id="mvl" style="max-height:240px;overflow:auto;font-size:12px"></div>
     <div class="row" style="margin-top:10px;justify-content:space-between;align-items:center">
       <span class="muted" style="font-size:11.5px">${esc(mvLastLine())}</span>
-      <span class="row" style="gap:6px"><button type="button" id="mvbk">تنزيل آخر نسخة</button><button type="button" class="del" id="mvc">إلغاء</button><button type="button" class="pri" id="mvgo">نقل</button></span>
+      <span class="row" style="gap:6px"><button type="button" id="mvbk">تنزيل آخر نسخة</button><button type="button" class="del" id="mvc">إلغاء</button><button type="button" class="pri" id="mvgo">نقل المحدد</button></span>
     </div>`);
   const q=s=>o.querySelector(s);
+  const SEL=new Set();let CUR=[];
+  const picked=()=>[...SEL].filter(i=>CUR.indexOf(i)>=0);
+  const cnt=()=>{const n=picked().length;
+    q('#mvsel').innerHTML='<b>'+n+'</b> محدد للنقل'+(CUR.length?' من '+CUR.length+' صف':'');
+    q('#mvall').textContent=(n&&n===CUR.length)?'إلغاء تحديد الكل':'تحديد الكل';
+    return n;};
+  const paint=()=>{const rows=CUR.map(i=>S.data[i]),show=rows.slice(0,80);
+    q('#mvl').innerHTML=rows.length?('<table class="kt" style="width:100%;font-size:11.5px"><tbody>'+show.map((r,k)=>`<tr><td style="width:24px"><input type="checkbox" data-i="${CUR[k]}" ${SEL.has(CUR[k])?'checked':''}></td><td>${esc(String(r.wc))}</td><td>${esc(String(r.prod||'').slice(0,30))}</td><td style="text-align:center">${r2(+r.qty||0)}</td><td style="text-align:center">${r2(+r.hrs||0)}</td></tr>`).join('')+(rows.length>80?`<tr><td colspan="5" class="muted">… و${rows.length-80} صف كمان (ضيّق بالماكينة للوصول إليها)</td></tr>`:'')+'</tbody></table>'):'<span class="muted">لا يوجد صفوف بهذا الاختيار</span>';
+    q('#mvl').querySelectorAll('input[type=checkbox]').forEach(cb=>{cb.onchange=()=>{const i=+cb.dataset.i;if(cb.checked)SEL.add(i);else SEL.delete(i);cnt();};});
+    cnt();};
   const sel=()=>{const f=isoToSer(q('#mvf').value),t=isoToSer(q('#mvt').value),dp=q('#mvd').value,mc=q('#mvm').value;
-    const rows=S.data.filter(r=>r.day===f&&(!dp||deptOfN(K.norm(r.wc))===dp)&&(!mc||K.norm(r.wc)===K.norm(mc)));
-    const wcs=[...new Set(rows.map(r=>r.wc))];
-    q('#mvp').innerHTML='<b>'+rows.length+' صف</b> من '+wcs.length+' ماكينة — '+(f?iso(f):'—')+' ← '+(t?iso(t):'—')
-      +(rows.length?'':' <span style="color:var(--warn)">لا يوجد صفوف بهذا الاختيار</span>');
-    q('#mvl').innerHTML=rows.length?('<table class="kt" style="width:100%;font-size:11.5px"><tbody>'+rows.slice(0,60).map(r=>`<tr><td>${esc(String(r.wc))}</td><td>${esc(String(r.prod||'').slice(0,34))}</td><td style="text-align:center">${r2(+r.qty||0)}</td><td style="text-align:center">${r2(+r.hrs||0)}</td></tr>`).join('')+(rows.length>60?`<tr><td colspan="4" class="muted">… و${rows.length-60} صف كمان</td></tr>`:'')+'</tbody></table>'):'';
-    return {rows,f,t};};
+    CUR=[];S.data.forEach((r,i)=>{if(r.day===f&&(!dp||deptOfN(K.norm(r.wc))===dp)&&(!mc||K.norm(r.wc)===K.norm(mc)))CUR.push(i);});
+    [...SEL].forEach(i=>{if(CUR.indexOf(i)<0)SEL.delete(i);});
+    const wcs=[...new Set(CUR.map(i=>S.data[i].wc))];
+    q('#mvp').innerHTML='<b>'+CUR.length+' صف</b> من '+wcs.length+' ماكينة — '+(f?iso(f):'—')+' ← '+(t?iso(t):'—')
+      +(CUR.length?'':' <span style="color:var(--warn)">لا يوجد صفوف بهذا الاختيار</span>');
+    paint();
+    return {f,t};};
   ['#mvf','#mvt','#mvd','#mvm'].forEach(k=>{q(k).onchange=sel;q(k).oninput=sel;});
+  q('#mvall').onclick=()=>{const n=picked().length;
+    if(n&&n===CUR.length)CUR.forEach(i=>SEL.delete(i));else CUR.forEach(i=>SEL.add(i));
+    paint();};
+  q('#mvnone').onclick=()=>{SEL.clear();paint();};
   sel();
   q('#mvc').onclick=()=>o.remove();
   q('#mvbk').onclick=mvDownloadLast;
   q('#mvgo').onclick=async()=>{
-    const {rows,f,t}=sel();
-    if(!rows.length)return toast('لا يوجد صفوف للنقل','warn');
+    const {f,t}=sel();const rows=picked().map(i=>S.data[i]);
+    if(!rows.length)return toast('حدد الصفوف اللي تتقل الأول','warn');
     if(!(f&&t)||f===t)return toast('اختر يومين مختلفين','warn');
     if(!await ask(`نقل ${rows.length} صف من ${iso(f)} إلى ${iso(t)}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
     const ts=mvBackup('قبل نقل '+rows.length+' صف من '+iso(f)+' إلى '+iso(t));
@@ -3116,7 +3136,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v44-20261208083900';window.__BUILD=BUILD;
+ const BUILD='v45-20261208092800';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
