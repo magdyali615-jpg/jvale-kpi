@@ -446,6 +446,61 @@ table.mcards td button.mini{min-height:34px;font-size:11.5px;padding:0 12px}
 .mlgroup table.mcards{margin:0;padding:0 4px 4px}
 .mlgroup table.mcards tr{border:0;box-shadow:none;border-bottom:1px solid var(--hair);border-radius:0;margin:0;padding:8px 9px}
 .mlgroup table.mcards tr:last-child{border-bottom:0}
+
+/* ================= wave 2 (v56): plan, kpi, more + entry card fix ================= */
+/* entry: the open machine card takes the full row so nothing inside it is squeezed */
+#bgrid .bcards .mc.sel{grid-column:1/-1}
+#bgrid .bcards .mc .drh{display:flex;flex-wrap:wrap;align-items:flex-start;gap:7px 8px}
+#bgrid .bcards .mc .drh>div:first-child{flex:1 1 100%;min-width:0}
+#bgrid .bcards .mc .drh>span.row{flex:1 1 100%;justify-content:space-between;gap:8px;flex-wrap:nowrap;align-items:center}
+#bgrid .bcards .mc .drh .pl2{flex:0 0 auto;white-space:nowrap}
+#bgrid .bcards .mc .drh .mini.del{flex:0 1 auto;min-width:0;min-height:36px;padding:0 12px;font-size:11.5px;white-space:nowrap;border:1px solid var(--bad);color:var(--bad);background:transparent;border-radius:10px}
+#bgrid .bcards .mc .trk-sum{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+#bgrid .bcards .mc .trk-sum .tile{padding:8px 9px!important;border-top-width:2px!important}
+#bgrid .bcards .mc .trk-sum .tile b{font-size:16px!important}
+#bgrid .bcards .mc .trk-sum .tile span{font-size:10px!important;line-height:1.25}
+#bgrid .bcards .mc .mcn{font-size:12.5px}
+#bgrid .bcards .mc .g2,#bgrid .bcards .mc .g3{display:grid;gap:7px}
+#bgrid .bcards .mc .g2{grid-template-columns:1fr 1fr}
+#bgrid .bcards .mc .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bgrid .bcards .mc .chips{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+#bgrid .bcards .mc .chips .chip{flex:0 0 auto;white-space:nowrap}
+#bgrid .bcards .mc .row>button{flex:1 1 0;min-width:0}
+
+/* kpi: rings and department cards stacked for one hand */
+#view .dash{grid-template-columns:1fr!important;gap:9px!important}
+#view .ring-card{padding:11px 12px!important;gap:12px!important;border-radius:16px!important;align-items:center!important}
+#view .ring-card .ring{flex:0 0 auto;width:76px;height:76px}
+#view .ring-card .ring .rv{font-size:16px!important}
+#view .ring-card .rc-t{font-size:12.5px!important}
+#view .ring-card .rc-s{font-size:10.5px!important;line-height:1.35}
+#view .dpt{grid-template-columns:1fr!important;gap:9px!important}
+#view .dcard{padding:10px 12px!important;border-radius:14px!important}
+#view .dcard .dn{font-size:13px!important}
+#view .trk-sum{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:8px 0 12px!important}
+#view .trk-sum .tile{padding:9px 11px!important;border-radius:12px!important;border-top-width:3px!important}
+#view .trk-sum .tile b{font-size:17px!important}
+#view .trk-sum .tile span{font-size:10.5px!important;line-height:1.3}
+#view .dashc{gap:8px!important}
+#view .dashc .seg{display:flex;flex-wrap:wrap;gap:6px}
+#view #trendw{overflow-x:auto}
+#view #trend{min-width:520px}
+#view .card>h3{font-size:13.5px!important;line-height:1.4}
+
+/* plan: summary strip, alert cards, progress bars on the % cell */
+#plSum{gap:8px!important;margin:4px 0 10px!important}
+#plSum .tile{padding:9px 11px!important;border-top-width:3px!important}
+#plSum .tile b{font-size:17px!important}
+#plSum .tile span{font-size:10.5px!important;line-height:1.3}
+#view table.mcards td[data-l="%"]{flex-wrap:wrap;gap:2px 12px}
+#view .pbar{flex:1 1 100%;height:6px;border-radius:9px;background:var(--track);overflow:hidden;margin-top:5px}
+#view .pbar i{display:block;height:100%;background:var(--acc);border-radius:9px}
+#view #plAl .card{margin-bottom:9px}
+
+/* more sheet: tiles with an icon block */
+.mtiles button{padding:10px 11px!important;gap:9px!important;align-items:center!important}
+.mtiles .mic{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1}
+.mtiles .mt{flex:1;text-align:right;line-height:1.3;font-size:12px}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -3332,7 +3387,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v55-20261208154500';window.__BUILD=BUILD;
+ const BUILD='v56-20261208155500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3985,7 +4040,42 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
       g.appendChild(t);
     });
   }
-  function reshape(tab,v){ if(!v)return; if(tab==='home')reshapeHome(v); else if(tab==='entry')reshapeEntry(v); else if(tab==='log')reshapeLog(v); }
+
+  function reshapePlan(v){
+    var f=v.querySelector('#plq');
+    if(f){
+      var row=f.closest?f.closest('.row'):null;
+      if(row && !(row.parentNode&&row.parentNode.tagName==='DETAILS')){
+        var d=document.createElement('details'); d.className='card';
+        var s=document.createElement('summary'); s.textContent='بحث وتصفية';
+        row.parentNode.insertBefore(d,row); d.appendChild(s); d.appendChild(row);
+      }
+    }
+    var cells=v.querySelectorAll('table.mcards td[data-l="%"]');
+    for(var i=0;i<cells.length;i++){
+      var c=cells[i];
+      if(c.dataset.pb)continue;
+      var m=/([0-9]+(?:\.[0-9]+)?)/.exec((c.textContent||''));
+      if(!m)continue;
+      var p=Math.max(0,Math.min(100,parseFloat(m[1])));
+      var bar=document.createElement('div'); bar.className='pbar';
+      bar.innerHTML='<i style="width:'+p+'%"></i>';
+      c.appendChild(bar); c.dataset.pb='1';
+    }
+  }
+  function reshapeKpi(v){
+    var sel=v.querySelector('#selDay');
+    if(!sel)return;
+    var card=sel.closest?sel.closest('.card'):null;
+    if(!card)return;
+    if(card.parentNode && card.parentNode.tagName==='DETAILS')return;
+    var d=document.createElement('details'); d.className='card';
+    var s=document.createElement('summary'); s.textContent='إعدادات اليوم والفترة';
+    card.parentNode.insertBefore(d,card); d.appendChild(s); d.appendChild(card);
+    card.style.border='0'; card.style.padding='0'; card.style.margin='0';
+    card.style.boxShadow='none'; card.style.background='transparent';
+  }
+  function reshape(tab,v){ if(!v)return; if(tab==='home')reshapeHome(v); else if(tab==='entry')reshapeEntry(v); else if(tab==='log')reshapeLog(v); else if(tab==='plan')reshapePlan(v); else if(tab==='kpi')reshapeKpi(v); }
 
   function refresh(){try{var v=document.getElementById('view');decorate(v);reshape(tabNow(),v);sync();}catch(e){}}
   function go(k){
@@ -3998,11 +4088,12 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   mb.onclick=function(){try{takeFileActions();buildTiles();}catch(e){}sheet.classList.add('on')};
 
   function buildTiles(){
+    var MIC={'entry':'+','log':'\u2630','plan':'\u2637','kpi':'\u2197','dt':'\u23f1','map':'\u2699','data':'\u25a4','usr':'\u263a','aud':'\u2691','set':'\u2699'};
     var keys=NAV.map(function(x){return x[0]});
     var list=[];
     try{ if(typeof TABS!=='undefined') list=TABS.filter(function(t){return keys.indexOf(t[0])<0 && canGo(t[0])}); }catch(e){}
     tiles.innerHTML=list.map(function(t){
-      return '<button type="button" data-t="'+t[0]+'" class="'+(tabNow()===t[0]?'on':'')+'">'+t[1]+'</button>';
+      return '<button type="button" data-t="'+t[0]+'" class="'+(tabNow()===t[0]?'on':'')+'"><span class="mic">'+(MIC[t[0]]||'\u25a6')+'</span><span class="mt">'+t[1]+'</span></button>';
     }).join('')||'<div class="muted">لا توجد صفحات أخرى</div>';
     tiles.querySelectorAll('button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
   }
