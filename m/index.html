@@ -493,8 +493,11 @@ table.mcards td button.mini{min-height:34px;font-size:11.5px;padding:0 12px}
 #plSum .tile b{font-size:17px!important}
 #plSum .tile span{font-size:10.5px!important;line-height:1.3}
 #view table.mcards td[data-l="%"]{flex-wrap:wrap;gap:2px 12px}
-#view .pbar{flex:1 1 100%;height:6px;border-radius:9px;background:var(--track);overflow:hidden;margin-top:5px}
-#view .pbar i{display:block;height:100%;background:var(--acc);border-radius:9px}
+#view table.mcards td{flex-wrap:wrap}
+#view .pbar{flex:1 1 100%;display:flex;align-items:center;gap:7px;margin-top:6px}
+#view .pbar .t{flex:1;height:6px;border-radius:9px;background:var(--track);overflow:hidden}
+#view .pbar .t i{display:block;height:100%;background:var(--acc);border-radius:9px}
+#view .pbar em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--mut);min-width:30px;text-align:left}
 #view #plAl .card{margin-bottom:9px}
 
 /* more sheet: tiles with an icon block */
@@ -3405,7 +3408,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v57-20261208160500';window.__BUILD=BUILD;
+ const BUILD='v58-20261208160600';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -4069,16 +4072,25 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
         row.parentNode.insertBefore(d,row); d.appendChild(s); d.appendChild(row);
       }
     }
-    var cells=v.querySelectorAll('table.mcards td[data-l="%"]');
-    for(var i=0;i<cells.length;i++){
-      var c=cells[i];
-      if(c.dataset.pb)continue;
-      var m=/([0-9]+(?:\.[0-9]+)?)/.exec((c.textContent||''));
-      if(!m)continue;
-      var p=Math.max(0,Math.min(100,parseFloat(m[1])));
+    var rows=v.querySelectorAll('table.mcards tbody tr');
+    for(var i=0;i<rows.length;i++){
+      var tr=rows[i];
+      if(tr.dataset.pb)continue;
+      var host=null, pct=null;
+      var plan=tr.querySelector('td[data-l="الخطة"]'), done=tr.querySelector('td[data-l="تم (دهان)"]');
+      if(plan&&done){
+        var a=parseFloat((plan.textContent||'').replace(/[^0-9.]/g,''));
+        var b=parseFloat((done.textContent||'').replace(/[^0-9.]/g,''));
+        if(a>0&&!isNaN(b)){ pct=Math.max(0,Math.min(100,b/a*100)); host=done; }
+      }
+      if(pct===null){
+        var pc=tr.querySelector('td[data-l="%"]');
+        if(pc){ var m=/([0-9]+(?:\.[0-9]+)?)/.exec(pc.textContent||''); if(m){ pct=Math.max(0,Math.min(100,parseFloat(m[1]))); host=pc; } }
+      }
+      if(pct===null||!host)continue;
       var bar=document.createElement('div'); bar.className='pbar';
-      bar.innerHTML='<i style="width:'+p+'%"></i>';
-      c.appendChild(bar); c.dataset.pb='1';
+      bar.innerHTML='<span class="t"><i style="width:'+pct.toFixed(0)+'%"></i></span><em>'+pct.toFixed(0)+'%</em>';
+      host.appendChild(bar); tr.dataset.pb='1';
     }
   }
   function reshapeKpi(v){
