@@ -430,6 +430,22 @@ table.mcards input,table.mcards select{min-height:38px!important;font-size:15px!
 #bst{display:flex!important;gap:7px!important;overflow-x:auto;flex-wrap:nowrap!important;padding-bottom:2px;order:-1;width:100%}
 #bst .chip{white-space:nowrap;flex:0 0 auto}
 table.mcards td[data-l="الكمية"]{font-size:17px;font-weight:800}
+
+/* ---------- log: compact row cards (preview, unshipped) ---------- */
+table.mcards tr{padding:9px 12px}
+table.mcards td{padding:2px 0;font-size:12.5px}
+table.mcards td[data-l="اليوم"]{font-size:11px;color:var(--mut);font-weight:600}
+table.mcards td[data-l="الكمية"]{font-size:18px;font-weight:800;line-height:1.2}
+table.mcards td[data-l="ساعات"]{font-size:12px;color:var(--mut)}
+table.mcards td[data-l="ث/قطعة"]{font-size:12px;color:var(--mut)}
+table.mcards td button.mini{min-height:34px;font-size:11.5px;padding:0 12px}
+
+/* log group cards (preview, unshipped) */
+.mlgroup{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:11px;overflow:hidden;box-shadow:var(--shadow)}
+.mlgh{padding:10px 13px;font-size:13px;font-weight:800;background:var(--soft);border-bottom:1px solid var(--line)}
+.mlgroup table.mcards{margin:0;padding:0 4px 4px}
+.mlgroup table.mcards tr{border:0;box-shadow:none;border-bottom:1px solid var(--hair);border-radius:0;margin:0;padding:8px 9px}
+.mlgroup table.mcards tr:last-child{border-bottom:0}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -3316,7 +3332,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v54-20261208153900';window.__BUILD=BUILD;
+ const BUILD='v55-20261208154500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3948,7 +3964,28 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
     var sub=document.getElementById('mctasub');
     if(pr && sub){ var t=(pr.innerText||'').replace(/\s+/g,' ').trim(); if(t)sub.textContent=t.slice(0,40); }
   }
-  function reshape(tab,v){ if(!v)return; if(tab==='home')reshapeHome(v); else if(tab==='entry')reshapeEntry(v); }
+
+  function reshapeLog(v){
+    if(v.querySelector('.mlgroup'))return;
+    var tables=[].slice.call(v.querySelectorAll('table.mcards'));
+    tables.forEach(function(t){
+      var rows=t.querySelectorAll('tbody tr');
+      if(!rows.length)return;
+      var prev=t.previousElementSibling, name='', hops=0;
+      while(prev && !name && hops<4){
+        var txt=(prev.innerText||'').replace(/\s+/g,' ').trim();
+        if(txt && txt.length<60 && !prev.querySelector('table')) name=txt;
+        prev=prev.previousElementSibling; hops++;
+      }
+      if(!name){ var c=rows[0].querySelector('td[data-l="مركز العمل"]'); if(c) name=(c.innerText||'').trim(); }
+      var g=document.createElement('div'); g.className='mlgroup';
+      var hd=document.createElement('div'); hd.className='mlgh'; hd.textContent=name||'—';
+      g.appendChild(hd);
+      t.parentNode.insertBefore(g,t);
+      g.appendChild(t);
+    });
+  }
+  function reshape(tab,v){ if(!v)return; if(tab==='home')reshapeHome(v); else if(tab==='entry')reshapeEntry(v); else if(tab==='log')reshapeLog(v); }
 
   function refresh(){try{var v=document.getElementById('view');decorate(v);reshape(tabNow(),v);sync();}catch(e){}}
   function go(k){
