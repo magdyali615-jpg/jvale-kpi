@@ -419,7 +419,8 @@ table.mcards input,table.mcards select{min-height:38px!important;font-size:15px!
 .mdept .r2 .t{flex:1;height:7px;border-radius:9px;background:var(--track);overflow:hidden}
 .mdept .r2 .t i{display:block;height:100%;background:var(--acc);border-radius:9px}
 .mdept .r2 span{font-size:11px;color:var(--mut);white-space:nowrap}
-#bgrid .bcards{display:grid!important;grid-template-columns:1fr 1fr!important;gap:9px!important}
+#bgrid .bcards{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;min-width:0!important}
+#bgrid .bcards>*{min-width:0!important;max-width:100%!important}
 #bgrid .bcards .mc{border:1px solid var(--line);border-radius:14px;padding:9px 10px;background:var(--card);box-shadow:var(--shadow);min-height:0}
 #bgrid .bcards .mc .mcn{font-size:12.5px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #bgrid .bcards .mc .pl2{font-size:10px;padding:1px 7px;border-radius:99px}
@@ -3315,7 +3316,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v53-20261208153700';window.__BUILD=BUILD;
+ const BUILD='v54-20261208153900';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
