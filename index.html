@@ -1632,9 +1632,12 @@ function mvOpen(){
   const o=mvModal(`<h3 style="margin:0 0 8px">نقل صفوف من يوم ليوم</h3>
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
       <div><label>من يوم</label><input type="date" id="mvf" value="${iso(dftFrom)}"></div>
-      <div><label>إلى يوم</label><input type="date" id="mvt" value="${iso(dftTo)}"></div>
       <div><label>القسم</label><select id="mvd"><option value="">كل الأقسام</option>${depts.map(d=>`<option>${esc(d)}</option>`).join('')}</select></div>
       <div><label>الماكينة</label><select id="mvm"><option value="">كل الماكينات</option>${macs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)">
+      <div><label>إلى يوم</label><input type="date" id="mvt" value="${iso(dftTo)}"></div>
+      <div><label>إلى ماكينة</label><select id="mvdst"><option value="">نفس الماكينة (لكل صف)</option>${macs.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div>
     </div>
     <div id="mvp" class="muted" style="margin:10px 0;font-size:12.5px"></div>
     <div class="row" style="gap:8px;align-items:center;margin-bottom:6px">
@@ -1650,6 +1653,7 @@ function mvOpen(){
   const q=s=>o.querySelector(s);
   const SEL=new Set();let CUR=[];
   const picked=()=>[...SEL].filter(i=>CUR.indexOf(i)>=0);
+  const dst=()=>q('#mvdst').value;
   const cnt=()=>{const n=picked().length;
     q('#mvsel').innerHTML='<b>'+n+'</b> محدد للنقل'+(CUR.length?' من '+CUR.length+' صف':'');
     q('#mvall').textContent=(n&&n===CUR.length)?'إلغاء تحديد الكل':'تحديد الكل';
@@ -1658,15 +1662,16 @@ function mvOpen(){
     q('#mvl').innerHTML=rows.length?('<table class="kt" style="width:100%;font-size:11.5px"><tbody>'+show.map((r,k)=>`<tr><td style="width:24px"><input type="checkbox" data-i="${CUR[k]}" ${SEL.has(CUR[k])?'checked':''}></td><td>${esc(String(r.wc))}</td><td>${esc(String(r.prod||'').slice(0,30))}</td><td style="text-align:center">${r2(+r.qty||0)}</td><td style="text-align:center">${r2(+r.hrs||0)}</td></tr>`).join('')+(rows.length>80?`<tr><td colspan="5" class="muted">… و${rows.length-80} صف كمان (ضيّق بالماكينة للوصول إليها)</td></tr>`:'')+'</tbody></table>'):'<span class="muted">لا يوجد صفوف بهذا الاختيار</span>';
     q('#mvl').querySelectorAll('input[type=checkbox]').forEach(cb=>{cb.onchange=()=>{const i=+cb.dataset.i;if(cb.checked)SEL.add(i);else SEL.delete(i);cnt();};});
     cnt();};
-  const sel=()=>{const f=isoToSer(q('#mvf').value),t=isoToSer(q('#mvt').value),dp=q('#mvd').value,mc=q('#mvm').value;
+  const sel=()=>{const f=isoToSer(q('#mvf').value),t=isoToSer(q('#mvt').value),dp=q('#mvd').value,mc=q('#mvm').value,dc=dst();
     CUR=[];S.data.forEach((r,i)=>{if(r.day===f&&(!dp||deptOfN(K.norm(r.wc))===dp)&&(!mc||K.norm(r.wc)===K.norm(mc)))CUR.push(i);});
     [...SEL].forEach(i=>{if(CUR.indexOf(i)<0)SEL.delete(i);});
     const wcs=[...new Set(CUR.map(i=>S.data[i].wc))];
-    q('#mvp').innerHTML='<b>'+CUR.length+' صف</b> من '+wcs.length+' ماكينة — '+(f?iso(f):'—')+' ← '+(t?iso(t):'—')
+    q('#mvp').innerHTML='<b>'+CUR.length+' صف</b> من '+wcs.length+' ماكينة في '+(f?iso(f):'—')+' — إلى '+(t?iso(t):'—')
+      +(dc?' <span style="color:var(--acc)">← ماكينة «'+esc(dc)+'»</span>':' <span class="muted">← نفس ماكينة كل صف</span>')
       +(CUR.length?'':' <span style="color:var(--warn)">لا يوجد صفوف بهذا الاختيار</span>');
     paint();
-    return {f,t};};
-  ['#mvf','#mvt','#mvd','#mvm'].forEach(k=>{q(k).onchange=sel;q(k).oninput=sel;});
+    return {f,t,dc};};
+  ['#mvf','#mvt','#mvd','#mvm','#mvdst'].forEach(k=>{q(k).onchange=sel;q(k).oninput=sel;});
   q('#mvall').onclick=()=>{const n=picked().length;
     if(n&&n===CUR.length)CUR.forEach(i=>SEL.delete(i));else CUR.forEach(i=>SEL.add(i));
     paint();};
@@ -1675,15 +1680,16 @@ function mvOpen(){
   q('#mvc').onclick=()=>o.remove();
   q('#mvbk').onclick=mvDownloadLast;
   q('#mvgo').onclick=async()=>{
-    const {f,t}=sel();const rows=picked().map(i=>S.data[i]);
+    const {f,t,dc}=sel();const rows=picked().map(i=>S.data[i]);
     if(!rows.length)return toast('حدد الصفوف اللي تتقل الأول','warn');
     if(!(f&&t)||f===t)return toast('اختر يومين مختلفين','warn');
-    if(!await ask(`نقل ${rows.length} صف من ${iso(f)} إلى ${iso(t)}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
-    const ts=mvBackup('قبل نقل '+rows.length+' صف من '+iso(f)+' إلى '+iso(t));
-    rows.forEach(r=>{r.day=t;});
+    const where=iso(t)+(dc?' على ماكينة «'+dc+'»':' على نفس ماكينة كل صف');
+    if(!await ask(`نقل ${rows.length} صف من ${iso(f)} إلى ${where}؟\nهيتم أخذ نسخة احتياطية كاملة قبل النقل.`))return;
+    const ts=mvBackup('قبل نقل '+rows.length+' صف من '+iso(f)+' إلى '+where);
+    rows.forEach(r=>{r.day=t;if(dc)r.wc=dc;});
     S.settings.lastEntryDay=t;
     save();recompute();redraw();o.remove();
-    toast('✔ تم نقل '+rows.length+' صف إلى '+iso(t)+(ts?' — نسخة احتياطية محفوظة':''));
+    toast('✔ تم نقل '+rows.length+' صف إلى '+where+(ts?' — نسخة احتياطية محفوظة':''));
     try{EN.day=t;if($('#eday'))$('#eday').value=iso(t);}catch(e){}
   };
 }
@@ -3128,7 +3134,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v45-20261208092800';window.__BUILD=BUILD;
+ const BUILD='v46-20261208093100';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
