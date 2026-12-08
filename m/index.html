@@ -95,6 +95,7 @@ tr.tot td{background:rgba(28,111,181,.14)!important;border-top:2px solid rgba(28
 details.chk{border-radius:12px}details.chk>summary{padding:10px 14px}
 .dchip{border:1px solid var(--line);height:auto;padding:3px 13px}
 .stg{border-radius:12px}.vchip{border-radius:999px}
+.qbad{border-color:#ef4444!important;box-shadow:0 0 0 2px rgba(239,68,68,.28)!important;background:rgba(239,68,68,.06)!important}
 .stl{font-size:11px;color:var(--mut);max-width:250px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .toast{border-radius:12px;font-weight:500}.mbox{border-radius:18px}
 .fgrid label{font-weight:500}
@@ -552,6 +553,19 @@ async function initFile(){const h=await idbGet();if(!h)return;fh=h;try{const p=a
     $('#rest').onclick=async()=>{try{if(await h.requestPermission({mode:'readwrite'})!=='granted')return;const f=await h.getFile();applyJson(await f.text());fhState='file';b.remove();render();toast('✔ تمت استعادة آخر نسخة من '+h.name);}catch(e){toast('تعذر قراءة الملف','warn');}};}}
 function recompute(){R=K.compute(S);if(!R.validDays.includes(S.settings.selDay))S.settings.selDay=R.validDays.length?R.validDays[R.validDays.length-1]:null;}
 function toast(msg,type){const t=document.createElement('div');t.className='toast '+(type||'ok');t.textContent=msg;const box=$('#toasts');while(box.children.length>=3)box.firstChild.remove();box.appendChild(t);setTimeout(()=>t.remove(),type==='warn'?6000:3500);}
+/* ---- v48: quantity inputs accept whole numbers only (no fractions / decimals) ---- */
+const QSEL='input[data-bk="qty"],input[data-k="qty"],input[data-k="q"],#bd_qty';
+const qtyIsBad=v=>{const s=String(v==null?'':v).trim();if(!s)return false;const n=Number(s);return !isFinite(n)||!Number.isInteger(n);};
+let qtyWarnAt=0;
+function qtyWarn(){const t=Date.now();if(t-qtyWarnAt<2500)return;qtyWarnAt=t;
+  toast('خانة الكمية بتقبل أرقام صحيحة بس — الكسور والأرقام العشرية ممنوعة (2.5 غير مقبول: اكتب 2 أو 3)','warn');}
+document.addEventListener('focusin',e=>{const i=e.target;if(i&&i.matches&&i.matches(QSEL)){i.dataset.qprev=i.value;try{i.step='1';i.inputMode='numeric';}catch(_){}}},true);
+document.addEventListener('input',e=>{const i=e.target;if(!i||!i.matches||!i.matches(QSEL))return;
+  if(qtyIsBad(i.value)){qtyWarn();i.classList.add('qbad');if(i.id==='bd_qty'){i.value=i.dataset.qprev||'';e.stopPropagation();}}
+  else i.classList.remove('qbad');},true);
+document.addEventListener('change',e=>{const i=e.target;if(!i||!i.matches||!i.matches(QSEL))return;
+  if(qtyIsBad(i.value)){qtyWarn();i.value=i.dataset.qprev||'';i.classList.add('qbad');setTimeout(()=>i.classList.remove('qbad'),1800);e.stopPropagation();e.preventDefault();}
+  else i.classList.remove('qbad');},true);
 function ask(msg,ok){return new Promise(res=>{const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="mbox"><p>${esc(msg).replace(/\n/g,'<br>')}</p><div class="row"><button class="pri" data-ok>${ok||'سليم'}</button><button data-no>إلغاء</button></div></div>`;document.body.appendChild(o);const done=v=>{o.remove();res(v);};o.querySelector('[data-ok]').onclick=()=>done(true);o.querySelector('[data-no]').onclick=()=>done(false);o.querySelector('[data-ok]').focus();});}
 function askText(msg,def){return new Promise(res=>{const o=document.createElement('div');o.className='modal';o.innerHTML=`<div class="mbox"><p>${esc(msg)}</p><input style="width:100%" value="${esc(def||'')}"><div class="row"><button class="pri" data-ok>سليم</button><button data-no>إلغاء</button></div></div>`;document.body.appendChild(o);const i=o.querySelector('input');const done=v=>{o.remove();res(v);};o.querySelector('[data-ok]').onclick=()=>done(i.value);o.querySelector('[data-no]').onclick=()=>done(null);i.onkeydown=e=>{if(e.key==='Enter')done(i.value);};i.focus();i.select();});}
 async function saveFile(name,data){try{const blob=data instanceof Blob?data:new Blob([data]);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},4000);}catch(e){toast('تعذر حفظ الملف: '+((e&&e.message)||e),'warn');}}
@@ -3145,7 +3159,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v47-20261208093300';window.__BUILD=BUILD;
+ const BUILD='v48-20261208133700';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
