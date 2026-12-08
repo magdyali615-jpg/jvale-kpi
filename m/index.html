@@ -501,6 +501,24 @@ table.mcards td button.mini{min-height:34px;font-size:11.5px;padding:0 12px}
 .mtiles button{padding:10px 11px!important;gap:9px!important;align-items:center!important}
 .mtiles .mic{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1}
 .mtiles .mt{flex:1;text-align:right;line-height:1.3;font-size:12px}
+
+/* drawer (the open machine panel): header wraps, delete button on its own line */
+#bdrawer .drh{display:flex!important;flex-wrap:wrap!important;align-items:flex-start;gap:8px}
+#bdrawer .drh>div:first-child{flex:1 1 100%;min-width:0}
+#bdrawer .drh>span.row{flex:1 1 100%;justify-content:space-between;flex-wrap:nowrap;align-items:center;gap:8px}
+#bdrawer .drh .pl2{flex:0 0 auto;white-space:nowrap}
+#bdrawer .drh .mini.del{flex:0 0 auto;min-height:38px;padding:0 14px;font-size:12px!important;font-weight:600;white-space:nowrap;border:1px solid var(--bad);color:var(--bad);background:transparent;border-radius:10px}
+#bdrawer .trk-sum{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+#bdrawer .trk-sum .tile{padding:9px 10px!important;border-top-width:2px!important}
+#bdrawer .trk-sum .tile b{font-size:16px!important}
+#bdrawer .trk-sum .tile span{font-size:10px!important;line-height:1.25}
+#bdrawer h4{font-size:13px!important;margin:12px 0 6px!important}
+#bdrawer .g2,#bdrawer .g3{display:grid;gap:7px}
+#bdrawer .g2{grid-template-columns:1fr 1fr}
+#bdrawer .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#bdrawer .row>button{flex:1 1 0;min-width:0}
+#bdrawer .chips{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+#bdrawer .chips>*{flex:0 0 auto;white-space:nowrap}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -3387,7 +3405,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v56-20261208155500';window.__BUILD=BUILD;
+ const BUILD='v57-20261208160500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -4088,10 +4106,18 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   mb.onclick=function(){try{takeFileActions();buildTiles();}catch(e){}sheet.classList.add('on')};
 
   function buildTiles(){
-    var MIC={'entry':'+','log':'\u2630','plan':'\u2637','kpi':'\u2197','dt':'\u23f1','map':'\u2699','data':'\u25a4','usr':'\u263a','aud':'\u2691','set':'\u2699'};
+    var MIC={'entry':'+','log':'☰','plan':'🗓','kpi':'↗','close':'⚙','tot':'Σ','dt':'⏱','stops':'⏸','qc':'✓','rpt':'🖨','map':'🏭','set':'⚙','tg':'◎','data':'▤','bk':'💾','lock':'🔒','users':'👥','audit':'📜','usr':'👤'};
     var keys=NAV.map(function(x){return x[0]});
-    var list=[];
-    try{ if(typeof TABS!=='undefined') list=TABS.filter(function(t){return keys.indexOf(t[0])<0 && canGo(t[0])}); }catch(e){}
+    var list=[], seen={};
+    var els=document.querySelectorAll('.tab[data-t]');
+    for(var i=0;i<els.length;i++){
+      var k=els[i].dataset.t;
+      if(keys.indexOf(k)>=0||seen[k])continue;
+      var lbl=(els[i].textContent||'').replace(/\s+/g,' ').trim();
+      if(!lbl)continue;
+      seen[k]=1; list.push([k,lbl]);
+    }
+    if(!list.length){ try{ if(typeof TABS!=='undefined') list=TABS.filter(function(t){return keys.indexOf(t[0])<0}).map(function(t){return [t[0],t[1]]}); }catch(e){} }
     tiles.innerHTML=list.map(function(t){
       return '<button type="button" data-t="'+t[0]+'" class="'+(tabNow()===t[0]?'on':'')+'"><span class="mic">'+(MIC[t[0]]||'\u25a6')+'</span><span class="mt">'+t[1]+'</span></button>';
     }).join('')||'<div class="muted">لا توجد صفحات أخرى</div>';
@@ -4110,7 +4136,7 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
       var ths=[].map.call(head.children,function(c){return (c.textContent||'').trim()});
       if(ths.length<2)continue;
       var rows=t.querySelectorAll('tbody tr');
-      if(rows.length>70)continue;
+      if(rows.length>500)continue;
       t.classList.add('mcards'); t.dataset.md='1';
       for(var r=0;r<rows.length;r++){
         var tds=rows[r].children;
