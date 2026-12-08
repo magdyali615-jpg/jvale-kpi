@@ -3315,7 +3315,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v52-20261208153500';window.__BUILD=BUILD;
+ const BUILD='v53-20261208153700';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3916,13 +3916,15 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
     var row2=mk('div','mrow2','<button type="button" data-go="log">آخر يوم مسجل</button><button type="button" data-go="plan">من الخطة</button>');
     row2.querySelectorAll('button').forEach(function(b){b.onclick=function(){go(b.dataset.go)}});
     var anchor=v.querySelector('#hmopt')||rings;
-    anchor.parentNode.insertBefore(hero,anchor);
-    anchor.parentNode.insertBefore(cta,anchor);
-    anchor.parentNode.insertBefore(row2,anchor);
+    var host=anchor.parentNode;
+    host.insertBefore(hero,anchor);
+    host.insertBefore(cta,anchor);
+    host.insertBefore(row2,anchor);
     var det=mk('details','card');
     var sm=mk('summary',null,'تفاصيل المؤشرات'); det.appendChild(sm);
-    det.appendChild(rings); if(v.querySelector('#hmopt'))det.appendChild(v.querySelector('#hmopt'));
-    anchor.parentNode.insertBefore(det,anchor);
+    host.insertBefore(det,anchor);
+    det.appendChild(rings);
+    var opt=v.querySelector('#hmopt'); if(opt)det.appendChild(opt);
     // departments -> compact rows
     var card=null;
     [].slice.call(v.querySelectorAll('.card')).forEach(function(c){ if(!card && c.innerText.indexOf('الأقسام')>=0 && c.querySelector('table')) card=c; });
