@@ -390,6 +390,45 @@ table.mcards input,table.mcards select{min-height:38px!important;font-size:15px!
  header h1{flex:1 1 100%!important;min-width:0}
  header .pill{max-width:calc(100% - 100px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* ---------- wave 1: screen rebuild ---------- */
+.mhero{border-radius:18px;overflow:hidden;margin-bottom:11px;box-shadow:var(--shadow);background:linear-gradient(150deg,#143a5c,#1b6ca8);color:#fff;padding:15px 16px 14px}
+:root[data-theme="dark"] .mhero{background:linear-gradient(150deg,#0b2436,#123f61)}
+.mhero .lbl{font-size:11.5px;opacity:.85}
+.mhero .big{display:flex;align-items:flex-end;gap:3px;margin-top:2px}
+.mhero .big b{font-size:42px;font-weight:800;letter-spacing:-2px;line-height:1}
+.mhero .big i{font-size:18px;font-weight:700;font-style:normal;opacity:.85;margin-bottom:5px}
+.mhero .big span{font-size:11.5px;opacity:.85;margin:0 6px 8px 0}
+.mhero .mbars{display:flex;gap:14px;margin-top:12px}
+.mhero .mbars>div{flex:1}
+.mhero .mbars .l{display:flex;justify-content:space-between;font-size:11px;opacity:.85}
+.mhero .mbars .t{height:6px;border-radius:9px;background:rgba(255,255,255,.22);margin-top:5px;overflow:hidden}
+.mhero .mbars .t i{display:block;height:100%;background:#fff;border-radius:9px}
+.mcta{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:0 16px;text-align:right;margin-bottom:11px;font-weight:700;font-size:15px}
+.mcta small{display:block;font-weight:500;font-size:11.5px;opacity:.9}
+.mcta svg{width:22px;height:22px;flex:0 0 auto;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round}
+.mcta>span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.3}
+.mrow2{display:flex;gap:10px;margin-bottom:11px}
+.mrow2 button{flex:1;min-height:52px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;font-size:13.5px}
+.mdept{padding:8px 0;border-bottom:1px solid var(--hair)}
+.mdept:last-child{border-bottom:0}
+.mdept .r1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.mdept .r1 b{font-size:13px}
+.mdept .r1 em{font-style:normal;font-size:14.5px;font-weight:800}
+.mdept .r2{display:flex;align-items:center;gap:10px;margin-top:5px}
+.mdept .r2 .t{flex:1;height:7px;border-radius:9px;background:var(--track);overflow:hidden}
+.mdept .r2 .t i{display:block;height:100%;background:var(--acc);border-radius:9px}
+.mdept .r2 span{font-size:11px;color:var(--mut);white-space:nowrap}
+#bgrid .bcards{display:grid!important;grid-template-columns:1fr 1fr!important;gap:9px!important}
+#bgrid .bcards .mc{border:1px solid var(--line);border-radius:14px;padding:9px 10px;background:var(--card);box-shadow:var(--shadow);min-height:0}
+#bgrid .bcards .mc .mcn{font-size:12.5px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bgrid .bcards .mc .pl2{font-size:10px;padding:1px 7px;border-radius:99px}
+#bgrid .bcards .mc .mcl{font-size:10.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bgrid .bcards .mc .hb2{display:none}
+#bgrid .bcards .mc.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--soft)}
+#bst{display:flex!important;gap:7px!important;overflow-x:auto;flex-wrap:nowrap!important;padding-bottom:2px;order:-1;width:100%}
+#bst .chip{white-space:nowrap;flex:0 0 auto}
+table.mcards td[data-l="الكمية"]{font-size:17px;font-weight:800}
 </style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -3276,7 +3315,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v51-20261208152000';window.__BUILD=BUILD;
+ const BUILD='v52-20261208153500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3852,7 +3891,63 @@ render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
   document.body.appendChild(sheet);
   var tiles=sheet.querySelector('#mtiles'), act=sheet.querySelector('#mact');
 
-  function refresh(){try{decorate(document.getElementById('view'));sync();}catch(e){}}
+
+  function pctOf(s){var m=/([\d.]+)\s*%/.exec(s||"");return m?parseFloat(m[1]):0;}
+  function mk(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+  function reshapeHome(v){
+    if(v.querySelector('.mhero'))return;
+    var rings=v.querySelector('.hm-rings');
+    if(!rings)return;
+    var items=[].slice.call(rings.querySelectorAll('.hm-k')).map(function(c){
+      var r=c.querySelector('.ring'), h=c.querySelector('h4');
+      return {k:(h?h.textContent:'').trim(), v:r?pctOf(r.getAttribute('data-t')):0};
+    });
+    function val(name){for(var i=0;i<items.length;i++){if(items[i].k.indexOf(name)>=0)return items[i].v;}return 0;}
+    var e=val('استغلال'), p=val('الأداء'), a=val('التوافر');
+    var hero=mk('div','mhero',
+      '<div class="lbl">مؤشر المصنع</div>'+
+      '<div class="big"><b>'+e.toFixed(1)+'</b><i>%</i><span>استغلال الطاقة</span></div>'+
+      '<div class="mbars">'+
+        '<div><div class="l"><span>الأداء</span><span>'+p.toFixed(1)+'%</span></div><div class="t"><i style="width:'+Math.min(100,p)+'%"></i></div></div>'+
+        '<div><div class="l"><span>التوافر</span><span>'+a.toFixed(1)+'%</span></div><div class="t"><i style="width:'+Math.min(100,a)+'%"></i></div></div>'+
+      '</div>');
+    var cta=mk('button','mcta','<svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg><span>تسجيل بيانات اليوم<small id="mctasub">إدخال الكميات والساعات</small></span>');
+    cta.type='button'; cta.onclick=function(){go('entry')};
+    var row2=mk('div','mrow2','<button type="button" data-go="log">آخر يوم مسجل</button><button type="button" data-go="plan">من الخطة</button>');
+    row2.querySelectorAll('button').forEach(function(b){b.onclick=function(){go(b.dataset.go)}});
+    var anchor=v.querySelector('#hmopt')||rings;
+    anchor.parentNode.insertBefore(hero,anchor);
+    anchor.parentNode.insertBefore(cta,anchor);
+    anchor.parentNode.insertBefore(row2,anchor);
+    var det=mk('details','card');
+    var sm=mk('summary',null,'تفاصيل المؤشرات'); det.appendChild(sm);
+    det.appendChild(rings); if(v.querySelector('#hmopt'))det.appendChild(v.querySelector('#hmopt'));
+    anchor.parentNode.insertBefore(det,anchor);
+    // departments -> compact rows
+    var card=null;
+    [].slice.call(v.querySelectorAll('.card')).forEach(function(c){ if(!card && c.innerText.indexOf('الأقسام')>=0 && c.querySelector('table')) card=c; });
+    if(card){
+      var tb=card.querySelector('table'); var list=mk('div','mdept-list');
+      [].slice.call(tb.querySelectorAll('tbody tr')).forEach(function(tr){
+        var tds=tr.children; if(tds.length<3)return;
+        var name=(tds[0].innerText||'').trim();
+        var cells=[].slice.call(tds).slice(1).map(function(td){return pctOf(td.innerText)});
+        var main=cells[0]||0, perf=cells[1]||0, avail=cells[2]||0;
+        var d=mk('div','mdept','<div class="r1"><b>'+name+'</b><em>'+main.toFixed(1)+'%</em></div>'+
+          '<div class="r2"><div class="t"><i style="width:'+Math.min(100,main)+'%"></i></div><span>أداء '+perf.toFixed(1)+' · توافر '+avail.toFixed(1)+'</span></div>');
+        list.appendChild(d);
+      });
+      if(list.children.length){ var tw=card.querySelector('.tw'); if(tw)tw.style.display='none'; card.appendChild(list); }
+    }
+  }
+  function reshapeEntry(v){
+    var pr=v.querySelector('.eprog');
+    var sub=document.getElementById('mctasub');
+    if(pr && sub){ var t=(pr.innerText||'').replace(/\s+/g,' ').trim(); if(t)sub.textContent=t.slice(0,40); }
+  }
+  function reshape(tab,v){ if(!v)return; if(tab==='home')reshapeHome(v); else if(tab==='entry')reshapeEntry(v); }
+
+  function refresh(){try{var v=document.getElementById('view');decorate(v);reshape(tabNow(),v);sync();}catch(e){}}
   function go(k){
     try{ var s=document.querySelector('.tab[data-t="'+k+'"]'); if(s){ s.click(); } }catch(e){}
     sheet.classList.remove('on');
