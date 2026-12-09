@@ -1219,6 +1219,66 @@ function mtUI(m,d){
       <div class="muted" style="font-size:12px;margin-top:7px;line-height:1.6">${m.mt>0?'التوزيع محسوب على '+rows.filter(r=>+r.cyc>0).length+' صنف'+(m.cycMiss?' — '+m.cycMiss+' صنف بدون زمن دورة مستثنى':''):'اكتب الزمن الفعلي فوق وهو بيتوزع على الأصناف بنسبة الزمن النظري.'}${m.mt>0?' · تعديل ساعات أي صنف يدويًا يخلي الباقي يتوزع على الفاضل':''}</div>`;
   }
   return h+`</div>`;}
+
+/* ===== v74: عدد المكن وتوزيع الشغل — طبقة تخطيط فقط، لا تدخل في أي مؤشر ===== */
+function mkcMap(wc){try{return (S.map||[]).find(x=>K.norm(x.name)===K.norm(wc))||null;}catch(e){return null;}}
+function mkcFridge(wc){try{return deptOfN(K.norm(wc))==='قسم الثلاجات';}catch(e){return false;}}
+function mkcOf(wc){if(mkcFridge(wc))return 1;const m=mkcMap(wc);return m?Math.max(1,Math.min(99,Math.floor(+m.cnt||1))):1;}
+function mkcSet(wc,v){if(mkcFridge(wc))return false;const m=mkcMap(wc);if(!m)return false;m.cnt=Math.max(1,Math.min(99,Math.floor(+v||1)));return true;}
+function mkcShiftMin(wc){const m=mkcMap(wc);const o=m&&+m.ovr>0?+m.ovr:0;return o||(+S.settings.shift||480);}
+function mkcSplit(qty,cyc,n,mins){
+  const q=Math.max(0,+qty||0),c=Math.max(0,+cyc||0),N=Math.max(1,Math.floor(+n||1)),M=Math.max(1,+mins||480);
+  const cap=c>0?Math.floor(M*60/c):0, slots=[];
+  for(let i=1;i<=N;i++)slots.push({i:i,mins:M,cap:cap,qty:0,min:0});
+  let left=q;
+  if(q>0&&c>0){
+    const tot=N*M;
+    slots.forEach((s,ix)=>{const share=ix===N-1?left:Math.min(left,Math.floor(q*M/tot));s.qty=Math.min(share,s.cap);left-=s.qty;});
+    slots.forEach(s=>{if(left>0){const room=s.cap-s.qty;if(room>0){const add=Math.min(room,left);s.qty+=add;left-=add;}}});
+  }
+  slots.forEach(s=>{s.min=Math.round(s.qty*c/60*10)/10;});
+  return {slots:slots,left:left,needMin:Math.round(q*c/60*10)/10,avail:N*M,N:N,M:M,cap:cap};
+}
+function mkcBlock(m){
+  try{
+    if(!m||mkcFridge(m.wc))return '';
+    const n=mkcOf(m.wc);if(!(n>1))return '';
+    const on=(BO.dr.dist===undefined?true:!!BO.dr.dist);
+    return '<div style="margin-top:8px"><div class="muted" style="font-size:12px">توزيع الشغل على '+n+' مكن <span style="opacity:.8">— حسب الوقت المتاح لكل ماكينة</span></div>'
+      +'<div class="chips" style="margin:4px 0"><button type="button" class="chip pc '+(on?'on':'')+'" data-mkdist="1">يتوزع</button><button type="button" class="chip pc '+(on?'':'on')+'" data-mkdist="0">لا يتوزع</button></div>'
+      +'<div id="bd_mksplit"></div></div>';
+  }catch(e){return '';}
+}
+function mkcRepaint(){
+  try{
+    const box=$('#bd_mksplit');if(!box)return;
+    const m=boardData(entryDay()).find(x=>x.n===BO.sel);if(!m)return;
+    const n=mkcOf(m.wc);if(!(n>1)){box.innerHTML='';return;}
+    const on=(BO.dr.dist===undefined?true:!!BO.dr.dist);
+    if(!on){box.innerHTML='<div class="muted" style="font-size:12px;border:1px dashed var(--line);border-radius:8px;padding:6px 9px">يتسجل إجمالي واحد على المركز — بدون تقسيم على المكن.</div>';return;}
+    const r=mkcSplit(BO.dr.qty,BO.dr.cyc,n,mkcShiftMin(m.wc));
+    const rows=r.slots.map(s=>'<tr><td>'+s.i+'</td><td>'+s.mins+' د</td><td>'+s.qty+'</td><td>'+s.min+' د</td></tr>').join('');
+    const tot=r.slots.reduce((s,x)=>s+x.qty,0);
+    box.innerHTML='<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th style="text-align:right;font-weight:600">مكنة</th><th style="text-align:right;font-weight:600">متاح</th><th style="text-align:right;font-weight:600">كمية</th><th style="text-align:right;font-weight:600">الزمن</th></tr>'+rows+'</table>'
+      +'<div class="muted" style="font-size:11.5px;margin-top:3px">الإجمالي '+tot+' · متاح للتخطيط '+r.avail+' د'+(r.left>0?' · <b style="color:#c0392b">غير موزّع '+r.left+'</b>':'')+'</div>';
+  }catch(e){}
+}
+function mkcWire(m){
+  $$('#bdrawer [data-mkdist]').forEach(b=>b.onclick=()=>{BO.dr.dist=b.dataset.mkdist==='1';$$('#bdrawer [data-mkdist]').forEach(x=>x.classList.toggle('on',x===b));mkcRepaint();});
+  ['#bd_qty','#bd_cyc'].forEach(sel=>{const el=$(sel);if(el)el.addEventListener('input',mkcRepaint);});
+  mkcRepaint();
+}
+function mkcBuild(o){
+  try{
+    const m=boardData(entryDay()).find(x=>x.n===BO.sel);
+    if(!m||mkcFridge(o.wc))return null;
+    const n=mkcOf(o.wc);if(!(n>1))return null;
+    if(BO.dr.dist===false)return null;
+    const r=mkcSplit(o.qty,o.cyc,n,mkcShiftMin(o.wc));
+    return {mk:r.slots.map(s=>({i:s.i,qty:s.qty,min:s.min,mins:s.mins})),left:r.left,needMin:r.needMin,avail:r.avail};
+  }catch(e){return null;}
+}
+
 function drawBoard(){const box=$('#bgrid');if(!box)return;const d=entryDay(),all=boardData(d),q=K.norm(BO.q);
   const dsel=$('#bdept');if(dsel){const ds=[...new Set(all.map(m=>m.dept))];if(BO.dept&&!ds.includes(BO.dept))BO.dept='';dsel.innerHTML='<option value="">كل الأقسام</option>'+ds.map(x=>`<option ${x===BO.dept?'selected':''}>${esc(x)}</option>`).join('');}
   const base=all.filter(m=>(!BO.dept||m.dept===BO.dept)&&(!q||K.norm(m.wc).includes(q))),cnt=k=>k==='all'?base.length:base.filter(m=>m.status===k).length;
@@ -1233,7 +1293,8 @@ function drawBoard(){const box=$('#bgrid');if(!box)return;const d=entryDay(),all
     const pill=m.status==='part'?`ناقص ${r2(m.shiftH-m.tot)} س`:STT[m.status];
     const mtLine=(m.theo>0||m.mt>0)?`<div class="muted" style="font-size:10.5px;margin-top:2px">نظري <b>${r2(m.theo/60)}</b> س${m.mt>0?' · فعلي <b>'+r2(m.mt/60)+'</b> س':''}</div>`:'';
     const line=m.status==='todo'?'لا يوجد تسجيل — سيُحتسب توقف':m.status==='draft'?'مسودة: '+esc(pr.slice(0,2).join(' · ')||'—'):`${esc(pr.slice(0,2).join(' · ')||'توقف')}${pr.length>2?' +'+(pr.length-2):''}<br>كمية <b>${r2(m.qty)}</b> · تشغيل ${r2(m.run)} س${m.stop?' · توقف '+r2(m.stop)+' س':''}`;
-    return `<div class="mc ${m.status} ${m.n===BO.sel?'sel':''}" data-n="${esc(m.n)}" tabindex="0"><div class="mcn">${esc(m.wc)}</div><span class="pl2 ${m.status}">${pill}</span><div class="mcl">${line}</div>${mtLine}<div class="hb2"><i class="r" style="width:${r}%"></i><i class="s" style="width:${s}%"></i></div></div>`;}).join('')}</div>`).join('')||'<p class="muted">لا توجد ماكينات وفق الفلتر المحدد</p>';
+    return `<div class="mc ${m.status} ${m.n===BO.sel?'sel':''}" data-n="${esc(m.n)}" tabindex="0"><div class="mcn">${esc(m.wc)}</div><span class="pl2 ${m.status}">${pill}</span>${mkcFridge(m.wc)?'':'<span class="pl2 mk" data-mkc="'+esc(m.wc)+'" title="عدد المكن">'+mkcOf(m.wc)+' مكن</span>'}<div class="mcl">${line}</div>${mtLine}<div class="hb2"><i class="r" style="width:${r}%"></i><i class="s" style="width:${s}%"></i></div></div>`;}).join('')}</div>`).join('')||'<p class="muted">لا توجد ماكينات وفق الفلتر المحدد</p>';
+  $$('#bgrid [data-mkc]').forEach(b=>{b.onclick=ev=>{ev.stopPropagation();ev.preventDefault();const wc=b.dataset.mkc;b.innerHTML='<input type="number" min="1" max="99" value="'+mkcOf(wc)+'" style="width:54px;padding:1px 4px;font-size:11px">';const inp=b.querySelector('input');if(!inp)return;inp.focus();inp.select();let done=false;const fin=()=>{if(done)return;done=true;const v=Math.max(1,Math.min(99,Math.floor(+inp.value||1)));mkcSet(wc,v);try{save();}catch(e){}drawBoard();toast('✔ عدد المكن — '+wc+' = '+v);};inp.onchange=fin;inp.onblur=fin;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();fin();}else if(e.key==='Escape'){done=true;drawBoard();}};};});
   $$('#bgrid .mc').forEach(c=>{const pick=()=>{BO.sel=c.dataset.n;BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:''};drawBoard();drawDrawer();if(window.innerWidth<1000)$('#bdrawer').scrollIntoView({behavior:'smooth',block:'start'});};c.onclick=pick;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}};});}
 function undoToast(msg,fn){const t=document.createElement('div');t.className='toast warn';t.innerHTML=`${esc(msg)} <button type="button" class="mini" style="margin-inline-start:10px">تراجع</button>`;t.querySelector('button').onclick=()=>{fn();t.remove();};const box=$('#toasts');box.appendChild(t);setTimeout(()=>t.remove(),7000);}
 /* ===================== v32 — توزيع ساعات مراحل إنتاج الثلاجات (إضافة فقط) =====================
@@ -1517,6 +1578,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
    <input id="bd_prod" placeholder="الصنف — اكتب أي جزء من الاسم للبحث" value="${esc(dr.prod)}" autocomplete="off"><datalist id="bd_pl">${prods.map(p=>`<option value="${esc(p.prod)}">${p.cyc?p.cyc+' ث':''}</option>`).join('')}${[...MM.pr.values()].filter(p=>!(a&&a.prods.has(K.norm(p.prod)))).sort((x,y)=>y.last-x.last).slice(0,150).map(p=>`<option value="${esc(p.prod)}">${p.cyc?p.cyc+' ث — '+esc(p.wc):''}</option>`).join('')}</datalist>
    <div id="bd_stgwrap" data-g="${stgPickModel(dr.prod||'')}" style="margin-top:8px">${stgPickHTML(dr.prod,dr.stg)}</div>
    <div class="g2" style="margin-top:6px"><input id="bd_qty" type="number" step="any" placeholder="الكمية المنتجة" value="${dr.qty}"><input id="bd_cyc" type="number" step="any" placeholder="زمن القطعة (ث)" value="${dr.cyc}"></div>
+   ${mkcBlock(m)}
    <div class="chips" style="margin:6px 0 4px">${[sh,6,4,2].filter((v,i,a)=>v>0&&a.indexOf(v)===i).map(v=>`<button type="button" class="chip pc" data-bh="${v}">${v} س</button>`).join('')}${rem>0&&rem!==sh?`<button type="button" class="chip pc" data-bh="${rem}">باقي الوردية ${rem} س</button>`:''}</div>
    <input id="bd_hrs" type="number" step="any" placeholder="ساعات التشغيل" value="${dr.hrs}">
    <div class="row" style="margin-top:8px"><button type="button" class="pri" id="bd_save">حفظ</button><button type="button" class="pri" id="bd_next">حفظ والانتقال للتالي</button></div>
@@ -1546,11 +1608,12 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   closeSug();attachSuggest($('#bd_prod'),()=>m.wc,(prod,c)=>{BO.dr.prod=prod;if(c)BO.dr.cyc=c;drawDrawer();$('#bd_qty').focus();});
   $('#bd_prod').oninput=e=>{BO.dr.prod=e.target.value;const c=cycOf(e.target.value);if(c&&!BO.dr.cyc){BO.dr.cyc=c;$('#bd_cyc').value=c;}};$('#bd_prod').onchange=e=>{const c=cycOf(e.target.value);if(c){BO.dr.cyc=c;$('#bd_cyc').value=c;}};
   stgPickWire('#bd_stgwrap',()=>BO.dr.stg||[],v=>{BO.dr.stg=v;});if($('#bd_prod'))$('#bd_prod').addEventListener('input',stgRepaint);
-  $('#bd_qty').oninput=e=>BO.dr.qty=e.target.value;$('#bd_cyc').oninput=e=>BO.dr.cyc=e.target.value;$('#bd_hrs').oninput=e=>BO.dr.hrs=e.target.value;$('#bd_cs').oninput=e=>BO.dr.cs=e.target.value;
+  $('#bd_qty').oninput=e=>BO.dr.qty=e.target.value;$('#bd_cyc').oninput=e=>BO.dr.cyc=e.target.value;$('#bd_hrs').oninput=e=>BO.dr.hrs=e.target.value;$('#bd_cs').oninput=e=>BO.dr.cs=e.target.value;try{mkcWire(m);}catch(e){}
   $('#bd_qty').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#bd_hrs').focus();}};$('#bd_hrs').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#bd_next').click();}};
   const save1=(go)=>{const x=BO.dr;if(String(x.qty)===''&&String(x.hrs)==='')return toast('أدخل الكمية أو اختر ساعات التشغيل','warn');
     const _pk=(BO.dr.stg||[]).filter(k=>STG_ALL.some(z=>z.k===k&&z.g===stgPickModel(String(x.prod).trim())));
     const o={wc:m.wc,day:d,prod:String(x.prod).trim(),cyc:+x.cyc||0,qty:+x.qty||0,hrs:+x.hrs||0,x:(_pk.length&&stgIsFridge(m)?{stg:_pk}:null)},w=[];
+    try{const _mk=mkcBuild(o);if(_mk){o.x=Object.assign(o.x||{},{dist:1,mk:_mk.mk});if(_mk.left>0)w.push('الوقت المطلوب '+_mk.needMin+' د أكبر من المتاح '+_mk.avail+' د بـ '+r2(_mk.needMin-_mk.avail)+' دقيقة');}}catch(e){}
     if(o.hrs>24)w.push('ساعات التشغيل أكثر من 24');if(o.qty>0&&!o.cyc)w.push('زمن القطعة فارغ — الزمن المثالي سيكون 0');if(m.tot+o.hrs>m.shiftH+0.05)w.push(`مجموع الساعات ${r2(m.tot+o.hrs)} أكثر من الوردية ${sh}`);
     if(m.real.some(r=>!isStop(r)&&K.norm(r.prod)===K.norm(o.prod)&&(+r.qty||0)===o.qty&&Math.abs((+r.hrs||0)-o.hrs)<1e-9&&!((r.x&&r.x.plan&&r.x.plan.l))))w.push('يوجد صف مطابق (نفس الصنف والكمية والساعات) على هذه الماكينة اليوم — لو مش تسجيل مكرر تجاهل التنبيه');
     BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:'',stg:[]};S.data.push(o);try{planAutoLink(o);}catch(e){}S.settings.lastEntryDay=d;save();recompute();
@@ -3277,7 +3340,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v73-20261209122200';window.__BUILD=BUILD;
+ const BUILD='v74-20261209140000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
