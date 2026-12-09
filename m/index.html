@@ -1879,7 +1879,7 @@ function stgxOpen(ix){
     <div class="q"><button type="button" class="chip pc" data-now="1">الآن</button></div>
     <div class="lbl">ملاحظة <span class="muted" style="font-weight:400">— اختيارية</span></div>
     <input data-n value="${esc(cur.note||'')}" placeholder="مثال: أُنجز على الوردية الثانية">
-    <div class="muted" style="font-size:11.5px;margin-top:10px">تُسجَّل المرحلة والوقت على الصف كبيان إضافي، دون أي تغيير في الكميات أو الساعات أو المؤشرات أو تقدّم الخطة.</div>
+    <div class="muted" style="font-size:11.5px;margin-top:10px">تُسجَّل المرحلة والوقت على الصف وعلى كل ماكينة تختارها — تُضاف للماكينة الأخرى نفس الكمية بساعات صفر إن لم يكن لها صف، دون أي تغيير في الساعات أو المؤشرات أو تقدّم الخطة.</div>
     </div>
     <div class="ft">${cur.k?'<button type="button" data-clear>مسح</button>':''}<button type="button" class="pri" data-ok>حفظ المرحلة</button><button type="button" data-x>إلغاء</button></div></div>`;
   document.body.appendChild(o);
@@ -1930,9 +1930,18 @@ function stgxOpen(ix){
     }
     const rec={k:k,m:(mks[0]||''),ms:mks.slice(),at:dv+'T'+tv,note:note,by:by,ts:Date.now()};
     rr.x=rr.x||{};rr.x.stgRec=rec;
+    /* v73: honour every picked machine on the same day too — attach to that machine's row for the product, or add one */
+    const added=[],linked=[];
+    mks.forEach(mc=>{if(K.norm(mc)===K.norm(rr.wc))return;
+      const rec2={k:k,m:mc,ms:[mc],at:dv+'T'+tv,note:note,by:by,ts:Date.now()};
+      let ex=null;
+      for(let i2=0;i2<S.data.length;i2++){const z=S.data[i2];if(z.day===rr.day&&K.norm(z.wc)===K.norm(mc)&&K.norm(z.prod)===K.norm(rr.prod)){ex=z;break;}}
+      if(ex){ex.x=ex.x||{};if(!(ex.x.plan&&ex.x.plan.l)&&rr.x&&rr.x.plan)ex.x.plan=rr.x.plan;ex.x.stgRec=rec2;linked.push(mc);}
+      else{S.data.push({wc:mc,day:rr.day,prod:rr.prod,cyc:(+rr.cyc>0?rr.cyc:0),qty:(+rr.qty||0),hrs:0,x:Object.assign({},(rr.x&&rr.x.plan)?{plan:rr.x.plan}:{},{stgRec:rec2})});added.push(mc);}
+    });
     stgxRefresh();
-    if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — '+(rr.prod||'')+' — '+(iso(rr.day)||'')+' '+tv);
-    toast('✔ تم حفظ المرحلة: '+stgxName(k));close();
+    if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — '+(rr.prod||'')+' — '+(iso(rr.day)||'')+' '+tv+(mks.length>1?' — الماكينات: '+mks.join('، ')+(added.length?' (صف جديد على '+added.join('، ')+')':''):''));
+    toast('✔ تم حفظ المرحلة: '+stgxName(k)+(mks.length>1?' — على '+mks.length+' ماكينات':''));close();
   };
 }
 /* ---------- production log (السجل اليومي): any date / range / month, by item, by machine, or editable rows ---------- */
@@ -3527,7 +3536,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v72-20261209121500';window.__BUILD=BUILD;
+ const BUILD='v73-20261209122200';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
