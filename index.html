@@ -1648,8 +1648,27 @@ function stgxOpen(ix){
   q('[data-ok]').onclick=()=>{
     if(!k)return toast('اختر المرحلة أولًا','warn');
     const dv=q('[data-d]').value||iso(r.day)||today,tv=q('[data-t]').value||'00:00';
-    const rec={k:k,m:(mks[0]||''),ms:mks.slice(),at:dv+'T'+tv,note:(q('[data-n]').value||'').trim(),by:(typeof window.__dispName==='function'?(window.__dispName()||''):''),ts:Date.now()};
+    const note=(q('[data-n]').value||'').trim();
+    const by=(typeof window.__dispName==='function'?(window.__dispName()||''):'');
     const rr=S.data[ix];if(!rr)return close();
+    const dvs=(typeof isoToSer==='function'?isoToSer(dv):0);
+    if(dvs&&rr.day&&dvs!==rr.day){
+      const mss=mks.length?mks.slice():(rr.wc?[rr.wc]:[]);
+      const added=[],linked=[];
+      mss.forEach(mc=>{
+        const rec={k:k,m:mc,ms:[mc],at:dv+'T'+tv,note:note,by:by,ts:Date.now()};
+        let ex=null;
+        for(let i2=0;i2<S.data.length;i2++){const z=S.data[i2];if(z.day===dvs&&K.norm(z.wc)===K.norm(mc)&&K.norm(z.prod)===K.norm(rr.prod)){ex=z;break;}}
+        if(ex){ex.x=ex.x||{};ex.x.stgRec=rec;linked.push(mc);}
+        else{S.data.push({wc:mc,day:dvs,prod:rr.prod,cyc:(+rr.cyc>0?rr.cyc:0),qty:(+rr.qty||0),hrs:0,x:{stgRec:rec}});added.push(mc);}
+      });
+      try{S.settings.lastEntryDay=dvs;EN.day=dvs;if($('#eday'))$('#eday').value=iso(dvs);}catch(e){}
+      stgxRefresh();
+      if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — صف ليوم '+dv+' على '+mss.join('، ')+(added.length?' (جديد)':' (موجود)')+' — '+(rr.prod||''));
+      toast('✔ '+stgxName(k)+': اتضاف صف ليوم '+dv+' على '+mss.join('، ')+' — اكتب الكمية والساعات');
+      close();return;
+    }
+    const rec={k:k,m:(mks[0]||''),ms:mks.slice(),at:dv+'T'+tv,note:note,by:by,ts:Date.now()};
     rr.x=rr.x||{};rr.x.stgRec=rec;
     stgxRefresh();
     if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — '+(rr.prod||'')+' — '+(iso(rr.day)||'')+' '+tv);
@@ -3239,7 +3258,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v68-20261209094000';window.__BUILD=BUILD;
+ const BUILD='v69-20261209095700';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -3737,12 +3756,16 @@ async function gmCheck(force){
   for(const k of days){const a=CLOUD.rows.get(+k.slice(1));const b=(sn.rows||{})[k];if((a==null)!==(b==null)||(a!=null&&a!==b))rd++;}
   if(rd)diffs.push(rd+' يوم بيانات');
   const t=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  if(diffs.length)gmShow('bad','⚠ غير مطابق مع GitHub: '+diffs.join('، '),'نسخة Firebase ونسخة GitHub مختلفتان في: '+diffs.join('، ')+' — آخر تحقق '+t);
-  else gmShow('ok','✔ تم التطابق مع GitHub الساعة '+t,'Firebase ونسخة GitHub متطابقتان في الخطة وبيانات الأيام وسجل التدقيق — آخر تحقق '+t);
+  const snTs=sn.ts||0,age=Date.now()-snTs;
+  const snAt=snTs?new Date(snTs).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  const GM_WINDOW=45*60*1000; /* a difference younger than three sync cycles is waiting for the :07/:27/:47 run, not a fault */
+  if(!diffs.length)gmShow('ok','✔ تم التطابق مع GitHub الساعة '+t,'Firebase ونسخة GitHub متطابقتان في الخطة وبيانات الأيام وسجل التدقيق — آخر تحقق '+t);
+  else if(age<=GM_WINDOW)gmShow('wait','⏳ في انتظار مزامنة GitHub · '+diffs.join('، '),'Firebase فيها تغييرات أحدث من آخر نسخة على GitHub ('+snAt+'). المزامنة تعمل كل 20 دقيقة ويتحول المؤشر تلقائيًا بعدها — هذا ليس اختلافًا في البيانات.');
+  else gmShow('bad','⚠ غير مطابق مع GitHub: '+diffs.join('، '),'Firebase ونسخة GitHub مختلفتان في: '+diffs.join('، ')+' — آخر نسخة على GitHub '+snAt+' ('+Math.round(age/60000)+' دقيقة) ولم تحدّثها المزامنة. آخر تحقق '+t);
 }
 window.__gmCheck=gmCheck;
 {const AR0=afterRemote;afterRemote=function(){const r=AR0.apply(this,arguments);try{gmCheck();}catch(e){}return r;};}
-setInterval(()=>{try{gmCheck();}catch(e){}},180000);
+setInterval(()=>{try{gmCheck();}catch(e){}},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')try{gmCheck();}catch(e){}});
 setTimeout(()=>{try{gmCheck(true);}catch(e){}},5000);
 /* ---- v12: viewers poll the snapshot (static file, zero Firestore reads); owner emergency writes debounced 15s ---- */
