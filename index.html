@@ -1504,7 +1504,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   const MM=mem(),a=MM.wc.get(m.n),prods=a?[...a.prods.values()].sort((x,y)=>y.last-x.last||y.n-x.n).slice(0,6):[],glob=prods.length?[]:[...MM.pr.values()].sort((x,y)=>y.last-x.last).slice(0,8),cycOf=pn=>{const k=K.norm(pn),p=a&&a.prods.get(k);if(p&&p.cyc)return p.cyc;const g=MM.pr.get(k);return g?g.cyc:0;};
   if(!BO.dr.prod&&!BO.dr.qty&&!BO.dr.hrs&&prods.length&&!m.real.length){BO.dr.prod=prods[0].prod;BO.dr.cyc=prods[0].cyc||'';}
   const rem=Math.max(0,r2(m.shiftH-m.tot)),dr=BO.dr,sh=r2(m.shiftH),mtBlock=mtUI(m,d);
-  const rowH=r=>{const ix=S.data.indexOf(r),st=isStop(r),dft=r.x&&r.x.draft&&!(+r.qty||+r.hrs),sr=stgxOf(r),canStg=!st&&!stgxPlan(r);
+  const rowH=r=>{const ix=S.data.indexOf(r),st=isStop(r),dft=r.x&&r.x.draft&&!(+r.qty||+r.hrs),sr=stgxOf(r),canStg=!st;
     return `<div class="brow ${st?'stp':''} ${dft?'dft':''}" data-ix="${ix}"><div class="brh"><b>${st?'توقف':dft?'مسودة — أدخل الكمية والساعات':'تسجيل'}</b><span class="row" style="gap:6px;margin-inline-start:auto">${canStg?`<button type="button" class="mini" data-bstg="${ix}">${sr?'تعديل المرحلة':'⏱ سجّل المرحلة'}</button>`:''}<button type="button" class="mini del" data-bdel>حذف</button></span></div>
      ${st?`<div class="g2"><input data-bk="hrs" type="number" step="any" value="${r.hrs||''}" placeholder="ساعات"><input data-bx="cs" value="${esc((r.x&&r.x.cs)||'')}" placeholder="السبب"></div>`
         :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div><div class="rowstg" style="margin-top:6px">${stgPickHTML(r.prod,stgImpliedKeys(r.prod,r))}</div>`}${stgxLine(r)}</div>`;};
@@ -1575,8 +1575,8 @@ const stgxOf=r=>(r&&r.x&&r.x.stgRec&&r.x.stgRec.k)?r.x.stgRec:null;
 const stgxName=k=>STGX.indexOf(k)>=0?k:'';
 const stgxPlan=r=>!!(r&&r.x&&r.x.plan&&r.x.plan.l);
 const stgxTime=v=>{const m=/T(\d{2}):(\d{2})/.exec(String(v||''));if(!m)return'';let h=+m[1];const ap=h<12?'ص':'م';h=h%12||12;return h+':'+m[2]+' '+ap;};
-const stgxLine=r=>{const s=stgxOf(r);return s?`<div class="stgx-line"><span>المرحلة: <b>${esc(stgxName(s.k))}</b></span><span class="t">${stgxTime(s.at)}</span>${s.note?`<span class="t">${esc(s.note)}</span>`:''}</div>`:'';};
-const stgxBadge=r=>{const s=stgxOf(r);return s?`<div class="stgx-b">${esc(stgxName(s.k))} <span class="t">${stgxTime(s.at)}</span></div>`:'';};
+const stgxLine=r=>{const s=stgxOf(r);return s?`<div class="stgx-line"><span>المرحلة: <b>${esc(stgxName(s.k))}</b></span>${s.m?`<span>الماكينة: <b>${esc(s.m)}</b></span>`:''}<span class="t">${stgxTime(s.at)}</span>${s.note?`<span class="t">${esc(s.note)}</span>`:''}</div>`:'';};
+const stgxBadge=r=>{const s=stgxOf(r);return s?`<div class="stgx-b">${esc(stgxName(s.k))}${s.m?` · ${esc(s.m)}`:''} <span class="t">${stgxTime(s.at)}</span></div>`:'';};
 function stgxCSS(){if(document.getElementById('stgx-css'))return;const s=document.createElement('style');s.id='stgx-css';
   s.textContent=`.stgx-line{margin-top:6px;padding:5px 9px;border:1px dashed var(--acc);border-radius:9px;background:var(--soft);font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}`
    +`.stgx-line b{color:var(--acc)}.stgx-line .t{color:var(--mut)}`
@@ -1597,6 +1597,7 @@ function stgxOpen(ix){
   const r=S.data[ix];if(!r)return;stgxCSS();
   const cur=stgxOf(r)||{},pad=n=>String(n).padStart(2,'0'),now=new Date();
   let k=cur.k||(typeof deptOfN==='function'?deptOfN(K.norm(r.wc)):'');
+  let mk=cur.m||'';
   const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
   const dVal=cur.at?String(cur.at).slice(0,10):(iso(r.day)||today);
   const tVal=cur.at?String(cur.at).slice(11,16):(pad(now.getHours())+':'+pad(now.getMinutes()));
@@ -1605,6 +1606,8 @@ function stgxOpen(ix){
     <div class="hd"><div><b style="font-size:15px">تسجيل مرحلة</b><div class="sub">${esc(r.prod||'—')} · ${esc(r.wc||'')} · ${esc(iso(r.day)||'')}</div></div><button type="button" class="mini" data-x>✕</button></div>
     <div class="lbl">المرحلة <span class="muted" style="font-weight:400">— اختر المرحلة التي أُنجز فيها الصنف</span></div>
     <div class="chips">${STGX.map(n=>`<button type="button" class="chip pc${n===k?' on':''}" data-k="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+    <div class="lbl">الماكينة <span class="muted" style="font-weight:400">— اختر الماكينة التي أُنجز عليها الصنف</span></div>
+    <div class="chips" data-mchs></div>
     <div class="lbl">التاريخ والوقت</div>
     <div class="g2"><label>التاريخ<input type="date" data-d value="${esc(dVal)}"></label><label>الوقت<input type="time" data-t value="${esc(tVal)}"></label></div>
     <div class="q"><button type="button" class="chip pc" data-now="1">الآن</button></div>
@@ -1619,7 +1622,12 @@ function stgxOpen(ix){
   document.addEventListener('keydown',kd);
   o.onclick=e=>{if(e.target===o)close();};
   qa('[data-x]').forEach(b=>b.onclick=close);
-  qa('[data-k]').forEach(b=>b.onclick=()=>{k=b.dataset.k;qa('[data-k]').forEach(x=>x.classList.toggle('on',x.dataset.k===k));});
+  qa('[data-k]').forEach(b=>b.onclick=()=>{k=b.dataset.k;qa('[data-k]').forEach(x=>x.classList.toggle('on',x.dataset.k===k));drawM();});
+  const drawM=()=>{const box=q('[data-mchs]');if(!box)return;const ms=stgxMachines(k);
+    if(!mk||ms.indexOf(mk)<0)mk=ms.find(x=>K.norm(x)===K.norm(r.wc))||'';
+    box.innerHTML=ms.length?ms.map(x=>`<button type="button" class="chip pc${x===mk?' on':''}" data-mk="${esc(x)}">${esc(x)}</button>`).join(''):'<span class="muted" style="font-size:12px">لا توجد ماكينات مسجّلة لهذا القسم</span>';
+    box.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{mk=b.dataset.mk;drawM();});};
+  drawM();
   q('[data-now]').onclick=()=>{const n=new Date();q('[data-d]').value=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());q('[data-t]').value=pad(n.getHours())+':'+pad(n.getMinutes());};
   const clr=q('[data-clear]');
   if(clr)clr.onclick=()=>{
@@ -1632,7 +1640,7 @@ function stgxOpen(ix){
   q('[data-ok]').onclick=()=>{
     if(!k)return toast('اختر المرحلة أولًا','warn');
     const dv=q('[data-d]').value||iso(r.day)||today,tv=q('[data-t]').value||'00:00';
-    const rec={k:k,at:dv+'T'+tv,note:(q('[data-n]').value||'').trim(),by:(typeof window.__dispName==='function'?(window.__dispName()||''):''),ts:Date.now()};
+    const rec={k:k,m:mk,at:dv+'T'+tv,note:(q('[data-n]').value||'').trim(),by:(typeof window.__dispName==='function'?(window.__dispName()||''):''),ts:Date.now()};
     const rr=S.data[ix];if(!rr)return close();
     rr.x=rr.x||{};rr.x.stgRec=rec;
     stgxRefresh();
@@ -3221,7 +3229,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v60-20261209070817';window.__BUILD=BUILD;
+ const BUILD='v63-20261209071612';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
