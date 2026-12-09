@@ -1851,6 +1851,7 @@ function stgxCSS(){if(document.getElementById('stgx-css'))return;const s=documen
    +`.stgx .ft{display:flex;gap:8px;margin-top:14px}.stgx .ft button{flex:1}`
    +`@media(max-width:760px){.modal .mbox.stgx{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;border-radius:0!important;margin:0!important;overflow:auto!important;padding:14px 14px calc(96px + env(safe-area-inset-bottom))!important}.stgx .ft{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;left:10px!important;right:10px!important;background:var(--card);padding:8px;border-radius:12px;box-shadow:0 -2px 14px rgba(16,24,40,.12);margin:0!important}}`;
   document.head.appendChild(s);}
+const stgxRefresh=()=>{try{save()}catch(e){}try{recompute()}catch(e){}try{if(typeof drawLG==='function')drawLG()}catch(e){}try{if(typeof drawDrawer==='function')drawDrawer()}catch(e){}};
 function stgxOpen(ix){
   const r=S.data[ix];if(!r)return;stgxCSS();
   const cur=stgxOf(r)||{},pad=n=>String(n).padStart(2,'0'),now=new Date();
@@ -1883,7 +1884,7 @@ function stgxOpen(ix){
   if(clr)clr.onclick=()=>{
     const rr=S.data[ix];
     if(rr&&rr.x){delete rr.x.stgRec;}
-    save();recompute();redraw();drawDrawer();
+    stgxRefresh();
     if(window.__aud)window.__aud('data','مسح مرحلة — '+(rr?rr.prod:''));
     toast('تم مسح المرحلة');close();
   };
@@ -1893,7 +1894,7 @@ function stgxOpen(ix){
     const rec={k:k,at:dv+'T'+tv,note:(q('[data-n]').value||'').trim(),by:(typeof window.__dispName==='function'?(window.__dispName()||''):''),ts:Date.now()};
     const rr=S.data[ix];if(!rr)return close();
     rr.x=rr.x||{};rr.x.stgRec=rec;
-    save();recompute();redraw();drawDrawer();
+    stgxRefresh();
     if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — '+(rr.prod||'')+' — '+(iso(rr.day)||'')+' '+tv);
     toast('✔ تم حفظ المرحلة: '+stgxName(k));close();
   };
@@ -3479,7 +3480,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v59-20261209070518';window.__BUILD=BUILD;
+ const BUILD='v60-20261209070817';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
