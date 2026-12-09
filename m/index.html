@@ -1849,8 +1849,11 @@ function stgxCSS(){if(document.getElementById('stgx-css'))return;const s=documen
    +`.stgx .g2 label{display:block;font-size:11.5px;color:var(--mut);font-weight:600}`
    +`.stgx .g2 input{width:100%;margin-top:3px}`
    +`.stgx .q{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}`
-   +`.stgx .ft{display:flex;gap:8px;margin-top:14px}.stgx .ft button{flex:1}`
-   +`@media(max-width:760px){.modal .mbox.stgx{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;border-radius:0!important;margin:0!important;overflow:auto!important;padding:14px 14px calc(96px + env(safe-area-inset-bottom))!important}.stgx .ft{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;left:10px!important;right:10px!important;background:var(--card);padding:8px;border-radius:12px;box-shadow:0 -2px 14px rgba(16,24,40,.12);margin:0!important}}`;
+   +`.stgx{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden}`
+   +`.stgx .hd{flex:0 0 auto;padding-bottom:6px}`
+   +`.stgx .stgx-body{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 2px 8px}`
+   +`.stgx .ft{display:flex;gap:8px;margin:0;padding:10px 2px 2px;border-top:1px solid var(--line,#e5e7eb);background:var(--card);flex:0 0 auto}.stgx .ft button{flex:1}`
+   +`@media(max-width:760px){.modal .mbox.stgx{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;border-radius:0!important;margin:0!important;padding:12px 12px 0!important;overflow:hidden!important}.stgx .ft{padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}}`;
   document.head.appendChild(s);}
 const stgxRefresh=()=>{try{save()}catch(e){}try{recompute()}catch(e){}try{if(typeof drawLG==='function')drawLG()}catch(e){}try{if(typeof drawDrawer==='function')drawDrawer()}catch(e){}};
 function stgxOpen(ix){
@@ -1864,6 +1867,7 @@ function stgxOpen(ix){
   const o=document.createElement('div');o.className='modal';
   o.innerHTML=`<div class="mbox stgx" role="dialog" aria-modal="true">
     <div class="hd"><div><b style="font-size:15px">تسجيل مرحلة</b><div class="sub">${esc(r.prod||'—')} · ${esc(r.wc||'')} · ${esc(iso(r.day)||'')}</div></div><button type="button" class="mini" data-x>✕</button></div>
+    <div class="stgx-body">
     <div class="lbl">المرحلة <span class="muted" style="font-weight:400">— اختر المرحلة التي أُنجز فيها الصنف</span></div>
     <div class="chips">${STGX.map(n=>`<button type="button" class="chip pc${n===k?' on':''}" data-k="${esc(n)}">${esc(n)}</button>`).join('')}</div>
     <div class="lbl">الماكينة <span class="muted" style="font-weight:400">— اختر الماكينة التي أُنجز عليها الصنف</span></div>
@@ -1874,6 +1878,7 @@ function stgxOpen(ix){
     <div class="lbl">ملاحظة <span class="muted" style="font-weight:400">— اختيارية</span></div>
     <input data-n value="${esc(cur.note||'')}" placeholder="مثال: أُنجز على الوردية الثانية">
     <div class="muted" style="font-size:11.5px;margin-top:10px">تُسجَّل المرحلة والوقت على الصف كبيان إضافي، دون أي تغيير في الكميات أو الساعات أو المؤشرات أو تقدّم الخطة.</div>
+    </div>
     <div class="ft">${cur.k?'<button type="button" data-clear>مسح</button>':''}<button type="button" class="pri" data-ok>حفظ المرحلة</button><button type="button" data-x>إلغاء</button></div></div>`;
   document.body.appendChild(o);
   const q=s=>o.querySelector(s),qa=s=>[...o.querySelectorAll(s)];
@@ -3491,7 +3496,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v66-20261209090648';window.__BUILD=BUILD;
+ const BUILD='v67-20261209092600';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
