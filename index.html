@@ -1590,7 +1590,7 @@ function stgxCSS(){if(document.getElementById('stgx-css'))return;const s=documen
    +`.stgx .g2 input{width:100%;margin-top:3px}`
    +`.stgx .q{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}`
    +`.stgx .ft{display:flex;gap:8px;margin-top:14px}.stgx .ft button{flex:1}`
-   +`@media(max-width:760px){.modal .mbox.stgx{position:fixed;inset:0;max-width:none;width:100%;height:100%;border-radius:0;margin:0;overflow:auto;padding:14px 14px calc(84px + env(safe-area-inset-bottom))}.stgx .ft{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;background:var(--card);padding:8px;border-radius:12px;box-shadow:0 -2px 14px rgba(16,24,40,.10)}}`;
+   +`@media(max-width:760px){.modal .mbox.stgx{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;border-radius:0!important;margin:0!important;overflow:auto!important;padding:14px 14px calc(96px + env(safe-area-inset-bottom))!important}.stgx .ft{position:fixed!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;left:10px!important;right:10px!important;background:var(--card);padding:8px;border-radius:12px;box-shadow:0 -2px 14px rgba(16,24,40,.12);margin:0!important}}`;
   document.head.appendChild(s);}
 function stgxOpen(ix){
   const r=S.data[ix];if(!r)return;stgxCSS();
@@ -1610,7 +1610,7 @@ function stgxOpen(ix){
     <div class="lbl">ملاحظة <span class="muted" style="font-weight:400">— اختيارية</span></div>
     <input data-n value="${esc(cur.note||'')}" placeholder="مثال: أُنجز على الوردية الثانية">
     <div class="muted" style="font-size:11.5px;margin-top:10px">تُسجَّل المرحلة والوقت على الصف كبيان إضافي، دون أي تغيير في الكميات أو الساعات أو المؤشرات أو تقدّم الخطة.</div>
-    <div class="ft"><button type="button" class="pri" data-ok>حفظ المرحلة</button><button type="button" data-x>إلغاء</button></div></div>`;
+    <div class="ft">${cur.k?'<button type="button" data-clear>مسح</button>':''}<button type="button" class="pri" data-ok>حفظ المرحلة</button><button type="button" data-x>إلغاء</button></div></div>`;
   document.body.appendChild(o);
   const q=s=>o.querySelector(s),qa=s=>[...o.querySelectorAll(s)];
   const close=()=>{o.remove();document.removeEventListener('keydown',kd);};
@@ -1620,6 +1620,14 @@ function stgxOpen(ix){
   qa('[data-x]').forEach(b=>b.onclick=close);
   qa('[data-k]').forEach(b=>b.onclick=()=>{k=b.dataset.k;qa('[data-k]').forEach(x=>x.classList.toggle('on',x.dataset.k===k));});
   q('[data-now]').onclick=()=>{const n=new Date();q('[data-d]').value=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());q('[data-t]').value=pad(n.getHours())+':'+pad(n.getMinutes());};
+  const clr=q('[data-clear]');
+  if(clr)clr.onclick=()=>{
+    const rr=S.data[ix];
+    if(rr&&rr.x){delete rr.x.stgRec;}
+    save();recompute();redraw();drawDrawer();
+    if(window.__aud)window.__aud('data','مسح مرحلة — '+(rr?rr.prod:''));
+    toast('تم مسح المرحلة');close();
+  };
   q('[data-ok]').onclick=()=>{
     if(!k)return toast('اختر المرحلة أولًا','warn');
     const dv=q('[data-d]').value||iso(r.day)||today,tv=q('[data-t]').value||'00:00';
@@ -3212,7 +3220,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v59-20261209070023';window.__BUILD=BUILD;
+ const BUILD='v59-20261209070518';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
