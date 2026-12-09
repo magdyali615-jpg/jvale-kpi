@@ -639,7 +639,7 @@ window.__SNAP=(function(){const KEYB='QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VL
  async function gunzip(u8){const ds=new DecompressionStream('gzip'),w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
  async function enc(obj){let raw=new TextEncoder().encode(JSON.stringify(obj)),z=0;const g=await gz(raw);if(g){raw=g;z=1;}const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(),raw));return JSON.stringify({v:1,z:z,iv:u2b(iv),ct:u2b(ct)});}
  async function dec(txt){const o=JSON.parse(txt);let raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b2u(o.iv)},await key(),b2u(o.ct)));if(o.z)raw=await gunzip(raw);return JSON.parse(new TextDecoder().decode(raw));}
- async function fetchPages(){const r=await fetch('snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('snapshot '+r.status);return dec(await r.text());}
+ async function fetchPages(){const r=await fetch('../snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('snapshot '+r.status);return dec(await r.text());}
  return {enc:enc,dec:dec,fetchPages:fetchPages,u2b:u2b,b2u:b2u};})();
 </script>
 <script>
@@ -3491,7 +3491,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v65-20261209085225';window.__BUILD=BUILD;
+ const BUILD='v66-20261209090648';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -4007,7 +4007,7 @@ setInterval(async()=>{
   if(isOwner()&&QS.dirty)return; /* v15: the owner sees fresh snapshots too, but never over unsaved edits */
   pollBusy=true;
   try{
-    const r=await fetch('snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const r=await fetch('../snapshot.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const sn=await SNAP.dec(await r.text());
     if(!sn||!(sn.ts>QS.snapData.ts))return;
     const ae=document.activeElement,typing=ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),modal=document.querySelector('.modal');
