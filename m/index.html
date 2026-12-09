@@ -1833,6 +1833,7 @@ const STGX=['قسم البناطة','قسم التشكيل','قسم الثلاج
 const stgxOf=r=>(r&&r.x&&r.x.stgRec&&r.x.stgRec.k)?r.x.stgRec:null;
 const stgxName=k=>STGX.indexOf(k)>=0?k:'';
 const stgxPlan=r=>!!(r&&r.x&&r.x.plan&&r.x.plan.l);
+const stgxMachines=d=>{try{return (S.map||[]).filter(x=>x&&x.dept===d&&x.name).map(x=>x.name)}catch(e){return []}};
 const stgxTime=v=>{const m=/T(\d{2}):(\d{2})/.exec(String(v||''));if(!m)return'';let h=+m[1];const ap=h<12?'ص':'م';h=h%12||12;return h+':'+m[2]+' '+ap;};
 const stgxLine=r=>{const s=stgxOf(r);return s?`<div class="stgx-line"><span>المرحلة: <b>${esc(stgxName(s.k))}</b></span>${s.m?`<span>الماكينة: <b>${esc(s.m)}</b></span>`:''}<span class="t">${stgxTime(s.at)}</span>${s.note?`<span class="t">${esc(s.note)}</span>`:''}</div>`:'';};
 const stgxBadge=r=>{const s=stgxOf(r);return s?`<div class="stgx-b">${esc(stgxName(s.k))}${s.m?` · ${esc(s.m)}`:''} <span class="t">${stgxTime(s.at)}</span></div>`:'';};
@@ -3488,7 +3489,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v63-20261209071612';window.__BUILD=BUILD;
+ const BUILD='v64-20261209072207';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
