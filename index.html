@@ -1662,10 +1662,10 @@ function stgxOpen(ix){
         if(ex){ex.x=ex.x||{};ex.x.stgRec=rec;linked.push(mc);}
         else{S.data.push({wc:mc,day:dvs,prod:rr.prod,cyc:(+rr.cyc>0?rr.cyc:0),qty:(+rr.qty||0),hrs:0,x:{stgRec:rec}});added.push(mc);}
       });
-      try{S.settings.lastEntryDay=dvs;EN.day=dvs;if($('#eday'))$('#eday').value=iso(dvs);}catch(e){}
+      /* v70: keep the entry day where it is; the new row lands on its own day, no view switch */
       stgxRefresh();
       if(window.__aud)window.__aud('data','مرحلة '+stgxName(k)+' — صف ليوم '+dv+' على '+mss.join('، ')+(added.length?' (جديد)':' (موجود)')+' — '+(rr.prod||''));
-      toast('✔ '+stgxName(k)+': اتضاف صف ليوم '+dv+' على '+mss.join('، ')+' — اكتب الكمية والساعات');
+      toast('✔ أُضيف على يوم '+(+dv.slice(8,10)));
       close();return;
     }
     const rec={k:k,m:(mks[0]||''),ms:mks.slice(),at:dv+'T'+tv,note:note,by:by,ts:Date.now()};
@@ -3258,7 +3258,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v69-20261209095700';window.__BUILD=BUILD;
+ const BUILD='v70-20261209101500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
