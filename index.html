@@ -3414,10 +3414,63 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
   const host=qi.closest('.g2')||qi;host.insertAdjacentElement('afterend',box);
   upd();qi.addEventListener('input',upd);qi.addEventListener('change',upd);
  }catch(e){console.error('remwarn',e);}};
+ /* ===== v79: مراجعة ربط سطور الإنتاج بالخطة (المطابق لسطر واحد يتم ربطه، والمشكوك يوقف للمراجعة) ===== */
+ const LKQ={lim:15};
+ let LKUNDO=null;
+ const lkSer=ms=>{try{const d=new Date(ms);return Math.round(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())/86400000)+25569;}catch(e){return 0;}};
+ function lkIndex(){const m=new Map();PL().lines.forEach(l=>{if(l.arch)return;const k=K.norm(l.dn||l.name||'');if(!k)return;let a=m.get(k);if(!a)m.set(k,a=[]);a.push(l);});return m;}
+ function lkGroups(){const f=R.pFrom,t=R.pTo,IX=lkIndex(),g=new Map();
+  S.data.forEach(r=>{if(!r||(r.x&&r.x.draft))return;if(isStop(r))return;if(r.day==null||r.day<f||r.day>t)return;const nm=K.norm(r.prod);if(!nm)return;if(r.x&&r.x.plan&&r.x.plan.l)return;
+   let o=g.get(nm);if(!o){o={nm:nm,name:String(r.prod||'').trim(),n:0,q:0,d0:null,d1:null,lines:new Map(),rows:[]};g.set(nm,o);}
+   o.n++;o.q+=(+r.qty||0);if(o.d0==null||r.day<o.d0)o.d0=r.day;if(o.d1==null||r.day>o.d1)o.d1=r.day;o.rows.push(r);
+   (IX.get(nm)||[]).forEach(l=>o.lines.set(l.id,l));});
+  return [...g.values()].sort((a,b)=>b.n-a.n);}
+ function lkLink(g,l){const up=upInfo(),u=up.get(l.order)||{},minD=u.ms?lkSer(u.ms):0;const items=[];let sk=0;
+  g.rows.forEach(r=>{if(minD&&r.day<minD){sk++;return;}const prev=(r.x&&r.x.plan)?JSON.parse(JSON.stringify(r.x.plan)):null;items.push({r:r,prev:prev});r.x=Object.assign({},r.x||{},{plan:{l:l.id}});});
+  return {n:items.length,sk:sk,items:items};}
+ function lkCard(){if(!PL().lines.length)return '';
+  const gs=lkGroups(),au=gs.filter(g=>g.lines.size===1),am=gs.filter(g=>g.lines.size>1),no=gs.filter(g=>!g.lines.size);
+  const nA=au.reduce((s,g)=>s+g.n,0),nB=am.reduce((s,g)=>s+g.n,0),nC=no.reduce((s,g)=>s+g.n,0);
+  if(!nA&&!nB&&!LKUNDO)return '';
+  const can=PLE();
+  let h='<div class="card" id="plLk" style="border-color:#93c5fd;background:#f8fbff"><h3 style="margin:0 0 6px">🔗 ربط سطور الإنتاج بالخطة <span class="muted" style="font-size:12px">الفترة '+esc(iso(R.pFrom))+' ← '+esc(iso(R.pTo))+'</span></h3>';
+  h+='<p class="muted" style="margin:0 0 8px">صفوف اتسجلت في الفترة من غير سطر خطة. المطابق لسطر واحد بيتربط بزرار واحد، والمشكوك (أكتر من سطر) بيقف هنا للمراجعة ومش بيتربط لوحده.</p>';
+  h+='<div class="trk-sum"><div class="tile"><b>'+nf(nA)+'</b><span>صف مطابق لسطر واحد</span></div><div class="tile"><b>'+nf(nB)+'</b><span>صف مشكوك — محتاج مراجعة</span></div><div class="tile"><b>'+nf(nC)+'</b><span>صف خارج الخطة</span></div></div>';
+  if(LKUNDO)h+='<div class="row" style="margin:8px 0;align-items:center"><span style="font-size:12.5px">✔ آخر ربط: '+esc(LKUNDO.label)+'</span><button class="mini" id="plLkUndo">تراجع</button></div>';
+  if(can&&nA)h+='<div class="row" style="margin:8px 0"><button class="pri" id="plLkAuto">اربط '+nf(nA)+' صف بالمطابق الوحيد</button><span class="muted" style="font-size:12px">مش بيربط صف اتسجل قبل تاريخ رفع الأوردر، وفيه زرار تراجع</span></div>';
+  if(nB){h+='<div class="tw" style="margin-top:6px"><table class="kt"><thead><tr><th>الصنف</th><th>صفوف</th><th>الكمية</th><th>الأيام</th><th>سطور الخطة المطابقة</th></tr></thead><tbody>';
+   am.slice(0,LKQ.lim).forEach((g,gi)=>{const ls=[...g.lines.values()].slice(0,6);
+    h+='<tr><td dir="ltr" style="text-align:right">'+esc(g.name)+'</td><td>'+nf(g.n)+'</td><td>'+nf(g.q)+'</td><td style="white-space:nowrap">'+esc(iso(g.d0))+(g.d1!==g.d0?' ← '+esc(iso(g.d1)):'')+'</td><td>'+
+     ls.map(l=>can?'<button type="button" class="mini" data-lkb="'+gi+'|'+esc(l.id)+'">'+esc(l.order)+' · '+esc(l.code)+' · خطة '+nf(l.q)+'</button>':'<span class="pl2 part" style="font-size:11px">'+esc(l.order)+' · '+esc(l.code)+'</span>').join(' ')+
+     (g.lines.size>ls.length?' <span class="muted">+'+(g.lines.size-ls.length)+'</span>':'')+'</td></tr>';});
+   h+='</tbody></table></div>'+(am.length>LKQ.lim?'<p class="muted">يُعرض '+LKQ.lim+' من '+am.length+' صنف — ضيّق الفترة لعرض الباقي.</p>':'');}
+  return h+'</div>';}
+ function lkAfter(items,label){if(!items.length)return;LKUNDO={items:items,label:label};if(window.__aud)window.__aud('plan',label);save();recompute();}
+ function lkDraw(){const host=$('#plLkHost');if(!host)return;host.innerHTML=lkCard();
+  const a=$('#plLkAuto');if(a)a.onclick=()=>{
+   const gs=lkGroups(),all=[];let sk=0;
+   gs.forEach(g=>{if(g.lines.size!==1)return;const res=lkLink(g,[...g.lines.values()][0]);all.push.apply(all,res.items);sk+=res.sk;});
+   if(!all.length)return toast('مفيش صفوف جديدة للربط','warn');
+   lkAfter(all,'ربط تلقائي '+all.length+' صف بسطر واحد مطابق');
+   toast('✔ اتـربط '+all.length+' صف'+(sk?' — '+sk+' صف قبل رفع الأوردر ما اتربطش':''));try{drawPlan();}catch(e){}};
+  const u=$('#plLkUndo');if(u)u.onclick=()=>{
+   if(!LKUNDO)return;const n=LKUNDO.items.length;
+   LKUNDO.items.forEach(it=>{const r=it.r;if(it.prev){r.x=Object.assign({},r.x||{},{plan:it.prev});}else if(r.x){delete r.x.plan;if(!Object.keys(r.x).length)delete r.x;}});
+   LKUNDO=null;if(window.__aud)window.__aud('plan','تراجع عن ربط '+n+' صف');save();recompute();toast('✔ اتلغى ربط '+n+' صف');try{drawPlan();}catch(e){}};
+  host.querySelectorAll('[data-lkb]').forEach(b=>b.onclick=()=>{
+   const v=String(b.dataset.lkb).split('|'),gs=lkGroups(),g=gs[+v[0]];if(!g)return;const l=g.lines.get(v[1]);if(!l)return;
+   const res=lkLink(g,l);if(!res.n)return toast('مفيش صفوف اتربطت','warn');
+   lkAfter(res.items,'ربط '+res.n+' صف بسطر '+l.order+' · '+l.code);
+   toast('✔ اتـربط '+res.n+' صف بسطر '+l.order+' · '+l.code+(res.sk?' — '+res.sk+' صف قبل رفع الأوردر ما اتربطش':''));try{drawPlan();}catch(e){}});}
+ const LKT=TABS.find(t=>t[0]==='plan');
+ const _vpl=LKT[2];
+ LKT[2]=function(){return String(_vpl.apply(this,arguments)).replace('<div id="plAl"></div>','<div id="plAl"></div><div id="plLkHost"></div>');};
+ const _dpl=drawPlan;
+ drawPlan=function(){_dpl.apply(this,arguments);try{lkDraw();}catch(e){console.error('linkq',e);}};
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v78-20261216101500';window.__BUILD=BUILD;
+ const BUILD='v79-20261216104000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
