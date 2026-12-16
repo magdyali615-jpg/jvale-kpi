@@ -3202,7 +3202,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   const NEWO=newOrders(p);const UPI=upInfo();const upOf=o=>{const x=UPI.get(o);return x&&x.ms?x.ms:0;};
   {const al=p.lines.filter(x=>!x.arch&&x.lm),nn=al.filter(x=>x.lm.t==='n'),cc=al.filter(x=>x.lm.t==='c'),lf=(p.files||[]).filter(f=>!f.img).slice(-1)[0];
    $('#plLf').innerHTML=al.length?`<div class="card" style="border-color:var(--good)"><div>🆕 آخر ملف مرفوع${lf?` «${esc(lf.name)}»`:''}: <b>${nn.length}</b> سطر جديد (${NEWO.size} أوردر جديد بالكامل) · <b>${cc.length}</b> سطر معدَّل الكمية · ${PV.lf?`المعروض الآن ${L.length} سطر`:''}</div></div>`:`<p class="muted" style="margin:4px 0">لا توجد علامات لآخر ملف بعد. ستظهر عند رفع ملف الخطة التالي.</p>`;}
-  const paintQ=L.reduce((s,l)=>s+(PRG.get(l.id)||0),0),tot=L.reduce((s,l)=>s+l.q,0),doneQ=Math.min(paintQ,tot),exQ=Math.max(0,paintQ-tot),remQ=L.reduce((s,l)=>s+Math.max(0,l.q-(PRG.get(l.id)||0)),0),preQ=L.reduce((s,l)=>s+(((STG.get(l.id)||{}).pre)||0),0),ors=new Set(L.map(l=>l.order)).size;
+  const paintQ=L.reduce((s,l)=>s+(PRG.get(l.id)||0),0),tot=L.reduce((s,l)=>s+l.q,0),doneQ=Math.min(paintQ,tot),exQ=L.reduce((s,l)=>s+Math.max(0,(PRG.get(l.id)||0)-l.q),0),remQ=L.reduce((s,l)=>s+Math.max(0,l.q-(PRG.get(l.id)||0)),0),preQ=L.reduce((s,l)=>s+(((STG.get(l.id)||{}).pre)||0),0),ors=new Set(L.map(l=>l.order)).size;
   $('#plSum').innerHTML=`<div class="tile"><b>${L.length}</b><span>سطر</span></div><div class="tile"><b>${nf(tot)}</b><span>إجمالي الكمية</span></div><div class="tile"><b>${ors}</b><span>أوردر</span></div><div class="tile"><b>${nf(paintQ)}</b><span>تم دهانه (${tot?Math.round(paintQ/tot*100):0}%)</span></div>${exQ>0?'<div class="tile" style="border-color:#f59e0b;background:#fffbeb"><b>+'+nf(exQ)+'</b><span>زيادة عن الخطة (محسوبة في الإجمالي)</span></div>':''}<div class="tile"><b>${nf(preQ)}</b><span>مسجّل قبل الدهان</span></div><div class="tile"><b>${nf(remQ)}</b><span>المتبقي</span></div>`;
   L=L.slice().sort(PV.sort==='up'?(a,b)=>(upOf(b.order)-upOf(a.order))||byName(a,b):PV.sort==='upz'?(a,b)=>(upOf(a.order)-upOf(b.order))||byName(a,b):PV.sort==='name'?byName:PV.sort==='namez'?(a,b)=>byName(b,a):PV.sort==='rem'?(a,b)=>((b.q-(PRG.get(b.id)||0))-(a.q-(PRG.get(a.id)||0)))||byName(a,b):(a,b)=>(dueOf(a.order)||'9').localeCompare(dueOf(b.order)||'9')||a.order.localeCompare(b.order)||a.code.localeCompare(b.code));
   const today=new Date().toISOString().slice(0,10),allL=p.lines.filter(x=>!x.arch),over=allL.filter(x=>(PRG.get(x.id)||0)>x.q+1e-9),late=allL.filter(x=>{const dd=dueOf(x.order);return dd&&dd<today&&(PRG.get(x.id)||0)<x.q-1e-9;}),lateOrd=new Set(late.map(x=>x.order));
@@ -3406,7 +3406,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v77-20261216093500';window.__BUILD=BUILD;
+ const BUILD='v77b-20261216094500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
