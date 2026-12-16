@@ -3662,10 +3662,21 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
   const box=document.createElement('div');box.id='bd_hist';box.style.cssText='font-size:12px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--soft)';
   ($('#bd_pl')||inp).after(box);const upd=()=>{const h=histHtml(m,inp.value);box.innerHTML=h;box.style.display=h?'':'none';};upd();inp.addEventListener('input',upd);inp.addEventListener('change',upd);
  }catch(e){console.error('hist panel',e);}};
+ /* ===== v78: تنبيه وقت التسجيل لو الكمية أكبر من المتبقي في سطر الخطة ===== */
+ const _ddw=drawDrawer;
+ drawDrawer=function(){_ddw.apply(this,arguments);try{
+  const qi=$('#bd_qty');if(!qi||!BO.dr.plan)return;const x=PL().lines.find(z=>z.id===BO.dr.plan);if(!x)return;
+  const dn=progress().get(x.id)||0,rem=Math.max(0,x.q-dn);
+  const box=document.createElement('div');box.id='bd_remwarn';
+  box.style.cssText='display:none;font-size:12px;line-height:1.5;border:1px solid #f59e0b;background:#fffbeb;color:#92400e;border-radius:8px;padding:5px 9px;margin:2px 0 6px';
+  const upd=()=>{const q=+qi.value||0;if(q>rem+1e-9){box.style.display='';box.textContent='⚠ الكمية ('+nf(q)+') أكبر من المتبقي في سطر الخطة ('+nf(rem)+' من '+nf(x.q)+') — الزيادة هتتحسب زيادة عن الخطة';}else{box.style.display='none';}};
+  const host=qi.closest('.g2')||qi;host.insertAdjacentElement('afterend',box);
+  upd();qi.addEventListener('input',upd);qi.addEventListener('change',upd);
+ }catch(e){console.error('remwarn',e);}};
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v77b-20261216094500';window.__BUILD=BUILD;
+ const BUILD='v78-20261216101500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
