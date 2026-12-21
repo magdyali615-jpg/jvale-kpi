@@ -3400,25 +3400,50 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
   const nAll=S.data.filter(r=>!(r.x&&r.x.draft)&&!isStop(r)&&K.norm(r.prod)===k).length;
   if(nAll)h+=`<div style="margin-top:8px;text-align:start"><button type="button" class="mini" id="bd_fullog" style="font-size:12px;font-weight:700;color:var(--acc);border-color:var(--acc);padding:5px 12px">عرض كل السجل (${nAll})</button></div>`;
   return h;}
- /* ===== v80: السجل الكامل للصنف — كل صف اتسجل للصنف على كل الماكينات وكل الأيام ===== */
+ /* ===== v80b: السجل الكامل للصنف — بلوكات لكل ماكينة + فلتر بالاسم ===== */
  function itemLogModal(prodRaw,wcNow){try{
   const nm=String(prodRaw||'').trim(),k=K.norm(nm);if(!k)return toast('اكتب اسم الصنف أولًا','warn');
   const p=PL(),lines=(p&&p.lines)||[],cur=K.norm(wcNow||'');
-  const rows=S.data.filter(r=>!(r.x&&r.x.draft)&&!isStop(r)&&K.norm(r.prod)===k);
-  rows.sort((a,b)=>(b.day-a.day)||String(a.wc).trim().localeCompare(String(b.wc).trim(),'ar'));
-  const q=rows.reduce((s,r)=>s+(+r.qty||0),0),hr=rows.reduce((s,r)=>s+(+r.hrs||0),0);
-  const days=new Set(rows.map(r=>r.day)).size,macs=new Set(rows.map(r=>String(r.wc).trim())).size;
-  const tr=rows.map(r=>{const lk=r.x&&r.x.plan&&r.x.plan.l,ln=lk?lines.find(z=>z.id===lk):null,own=!!cur&&K.norm(r.wc)===cur;
-   return `<tr${own?' style="background:#eff6ff"':''}><td style="white-space:nowrap">${esc(String(iso(r.day)))}</td><td>${esc(String(r.wc).trim())}${own?'<br><span class="muted" style="font-size:10.5px">هذه الماكينة</span>':''}</td><td><b>${nf(+r.qty||0)}</b></td><td>${r2(+r.hrs||0)}</td><td style="white-space:nowrap;font-size:11.5px">${ln?esc(String(ln.order))+' · '+esc(String(ln.code)):'<span class="muted">خارج الخطة</span>'}</td></tr>`;}).join('');
+  const normAr=v=>String(v==null?'':v).toLowerCase().replace(/[\u0640\u064B-\u0652]/g,'').replace(/[\u0623\u0625\u0622]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064a').replace(/\s+/g,' ').trim();
+  const keep=r=>!(r.x&&r.x.draft)&&!isStop(r)&&K.norm(r.prod);
+  const base=S.data.filter(r=>keep(r)&&K.norm(r.prod)===k);
+  const all=S.data.filter(keep);
   const o=document.createElement('div');o.className='modal';
-  o.innerHTML=`<div class="mbox" style="max-width:920px;width:96vw;max-height:88vh;overflow:auto"><h3 style="margin:0 0 2px">سجل الصنف الكامل</h3><div class="muted" style="margin-bottom:8px">${esc(nm)}</div>
-  <div class="row" style="gap:16px;font-size:12.5px;margin-bottom:8px"><span><b>${rows.length}</b> تسجيل</span><span><b>${days}</b> يوم</span><span><b>${macs}</b> ماكينة</span><span>إجمالي الكمية <b>${nf(q)}</b></span><span>إجمالي الساعات <b>${r2(hr)}</b></span></div>
-  <style>#fullog_t td,#fullog_t th{padding:4px 6px;font-size:12px;line-height:1.35}</style>
-  <div class="tw" style="max-height:62vh;overflow:auto"><table class="kt" id="fullog_t"><thead><tr><th>التاريخ</th><th>الماكينة</th><th>الكمية</th><th>الساعات</th><th>الخطة</th></tr></thead><tbody>${tr||'<tr><td colspan="5" class="muted">لا يوجد سجل</td></tr>'}</tbody></table></div>
+  o.innerHTML=`<div class="mbox" style="max-width:960px;width:96vw;max-height:90vh;overflow:auto"><h3 style="margin:0 0 2px">سجل الصنف الكامل</h3><div class="muted" style="margin-bottom:7px">${esc(nm)}</div>
+  <input id="fullog_q" placeholder="🔍 فلتر بالاسم — جزء من اسم الصنف يكفي" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:7px">
+  <div id="fullog_sum" class="row" style="gap:16px;font-size:12.5px;margin-bottom:8px"></div>
+  <style>#fullog_body td,#fullog_body th{padding:4px 6px;font-size:12px;line-height:1.35}#fullog_body table{margin-bottom:0}#fullog_body .fgh{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between;padding:5px 9px;background:var(--soft);border:1px solid var(--line);border-radius:8px;margin:0 0 4px}@media (max-width:560px){#fullog_body td,#fullog_body th{padding:3px 4px;font-size:11px}#fullog_body .fgh{justify-content:flex-start}#fullog_body .fgh>span{width:100%}}</style>
+  <div class="tw" style="max-height:56vh;overflow:auto"><div id="fullog_body"></div></div>
+  <div id="fullog_more" class="muted" style="font-size:11.5px;margin-top:6px"></div>
   <div class="row" style="margin-top:8px"><button type="button" data-x>إغلاق</button></div></div>`;
   document.body.appendChild(o);
+  const qi=o.querySelector('#fullog_q'),sum=o.querySelector('#fullog_sum'),body=o.querySelector('#fullog_body'),more=o.querySelector('#fullog_more'),LIM=400;
+  const draw=()=>{
+   const qs=normAr(qi.value),tk=qs?qs.split(' ').filter(Boolean):[],search=tk.length>0;
+   let rows=search?all.filter(r=>{const n2=normAr(r.prod);return tk.every(t=>n2.indexOf(t)>=0);}):base;
+   rows=rows.slice().sort((a,b)=>b.day-a.day);
+   const q=rows.reduce((s,r)=>s+(+r.qty||0),0),hr=rows.reduce((s,r)=>s+(+r.hrs||0),0);
+   const days=new Set(rows.map(r=>r.day)).size,macs=new Set(rows.map(r=>String(r.wc).trim())).size;
+   sum.innerHTML=`<span><b>${rows.length}</b> تسجيل</span><span><b>${days}</b> يوم</span><span><b>${macs}</b> ماكينة</span><span>إجمالي الكمية <b>${nf(q)}</b></span><span>إجمالي الساعات <b>${r2(hr)}</b></span>`;
+   const gm=new Map();rows.forEach(r=>{const w=String(r.wc).trim();if(!gm.has(w))gm.set(w,[]);gm.get(w).push(r);});
+   const gs=[...gm.entries()].map(([w,rs])=>({w,rs,q:rs.reduce((s,r)=>s+(+r.qty||0),0),h:rs.reduce((s,r)=>s+(+r.hrs||0),0)})).sort((a,b)=>(b.q-a.q)||a.w.localeCompare(b.w,'ar'));
+   let shown=0;const parts=[];
+   for(const g of gs){
+    if(shown>=LIM)break;
+    const take=g.rs.slice(0,LIM-shown);shown+=take.length;
+    const head=`<div class="fgh"><span><b>${esc(g.w)}</b>${K.norm(g.w)===cur?' <span class="muted" style="font-size:10.5px">هذه الماكينة</span>':''}</span><span class="muted" style="font-size:11.5px">${g.rs.length} تسجيل · كمية <b>${nf(g.q)}</b> · ساعات <b>${r2(g.h)}</b></span></div>`;
+    const trs=take.map(r=>{const lk=r.x&&r.x.plan&&r.x.plan.l,ln=lk?lines.find(z=>z.id===lk):null;
+     return `<tr><td style="white-space:nowrap">${esc(String(iso(r.day)))}</td>${search?'<td>'+esc(String(r.prod).trim())+'</td>':''}<td><b>${nf(+r.qty||0)}</b></td><td>${r2(+r.hrs||0)}</td><td style="font-size:11.5px">${ln?esc(String(ln.order))+' · '+esc(String(ln.code)):'<span class="muted">خارج الخطة</span>'}</td></tr>`;}).join('');
+    parts.push(`<div style="margin:0 0 10px"><div class="tw" style="overflow:visible">${head}<table class="kt"><thead><tr><th>التاريخ</th>${search?'<th>الصنف</th>':''}<th>الكمية</th><th>الساعات</th><th>الخطة</th></tr></thead><tbody>${trs}</tbody></table></div></div>`);
+   }
+   body.innerHTML=parts.join('')||'<div class="muted" style="padding:6px 2px">لا يوجد سجل مطابق</div>';
+   more.textContent=rows.length>shown?`يُعرض ${shown} من ${rows.length} — ضيّق البحث`:'';
+  };
+  qi.addEventListener('input',draw);qi.addEventListener('change',draw);
+  draw();
   o.querySelector('[data-x]').onclick=()=>o.remove();
   o.onclick=e=>{if(e.target===o)o.remove();};
+  setTimeout(()=>{try{qi.focus();}catch(e){}},60);
  }catch(e){console.error('item log',e);}}
  const _dd3=drawDrawer;
  drawDrawer=function(){_dd3.apply(this,arguments);try{const el=$('#bdrawer'),inp=$('#bd_prod');if(!el||!inp)return;const m=boardData(entryDay()).find(x=>x.n===BO.sel);if(!m)return;
