@@ -2015,17 +2015,22 @@ function rlogCSS(){if(document.getElementById('rlog-css'))return;const s=documen
 function rlogDT(ms){try{const d=new Date(+ms);if(!isFinite(d.getTime()))return '';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' — '+p(d.getHours())+':'+p(d.getMinutes());}catch(e){return '';}}
 function rowLogOpen(ix){
  const r=S.data[ix];if(!r)return;
+ const F=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});
+ const R2=v=>Math.round(v*100)/100;
+ const IS=z=>K.norm(z&&z.prod).startsWith('توقف');
  stgxCSS();rlogCSS();
  const prod=String(r.prod||'').trim(),wc=String(r.wc||'').trim(),day=(typeof iso==='function'?iso(r.day):'')||'';
- const st=isStop(r),rec=stgxOf(r);
+ const st=IS(r),rec=stgxOf(r);
  const qty=+r.qty||0,hrs=+r.hrs||0,cyc=+r.cyc||0,thH=cyc>0?qty*cyc/3600:0;
- const ln=(r.x&&r.x.plan&&r.x.plan.l)?PL().lines.find(l=>l.id===r.x.plan.l):null;
- const prg=ln?(progress().get(ln.id)||0):0,rem=ln?Math.max(0,(+ln.q||0)-prg):0;
+ const lines=(S&&S.plan&&Array.isArray(S.plan.lines))?S.plan.lines:[];
+ const ln=(r.x&&r.x.plan&&r.x.plan.l)?lines.find(l=>l.id===r.x.plan.l):null;
+ const PRG=(typeof window.__planProg==='function')?window.__planProg():new Map();
+ const prg=ln?(PRG.get(ln.id)||0):0,rem=ln?Math.max(0,(+ln.q||0)-prg):0;
  const pct=ln&&+ln.q>0?Math.max(0,Math.min(100,Math.round(prg/(+ln.q)*100))):0;
  let sib=[];
  if(rec){sib=S.data.filter(z=>z!==r&&z.x&&z.x.stgRec&&((rec.ts&&z.x.stgRec.ts===rec.ts)||(z.x.stgRec.at===rec.at&&z.x.stgRec.k===rec.k)));}
  const kk=K.norm(prod),by=new Map();
- if(kk){for(const z of S.data){if(z===r)continue;if(z.x&&z.x.draft)continue;if(isStop(z))continue;if(K.norm(z.prod)!==kk)continue;const w=K.norm(z.wc);if(!w||w===K.norm(wc))continue;
+ if(kk){for(const z of S.data){if(z===r)continue;if(z.x&&z.x.draft)continue;if(IS(z))continue;if(K.norm(z.prod)!==kk)continue;const w=K.norm(z.wc);if(!w||w===K.norm(wc))continue;
    let g=by.get(w);if(!g){g={wc:String(z.wc).trim(),last:-1,lq:0,tot:0,days:new Set()};by.set(w,g);}
    const q=+z.qty||0;g.tot+=q;g.days.add(z.day);if(z.day>g.last){g.last=z.day;g.lq=q;}else if(z.day===g.last)g.lq+=q;}}
  const others=[...by.values()].sort((a,b)=>b.last-a.last);
@@ -2035,19 +2040,19 @@ function rowLogOpen(ix){
   <div class="hd"><div><b style="font-size:15px">سجل الصنف</b><div class="sub">${esc(prod||'—')} · ${esc(wc||'—')} · ${esc(day||'—')}</div><div class="sub" style="font-size:11px">للقراءة فقط — التعديل من «تعديل المرحلة» أو من الصف نفسه</div></div><button type="button" class="mini" data-x>✕</button></div>
   <div class="stgx-body">
    <div class="rlog-tiles">
-    <div class="tile"><b>${nf(qty)}</b><span>الكمية</span></div>
-    <div class="tile"><b>${r2(hrs)}</b><span>ساعات التشغيل</span></div>
-    <div class="tile"><b>${cyc?nf(cyc):'—'}</b><span>زمن القطعة (ث)</span></div>
-    <div class="tile"><b>${cyc?r2(thH):'—'}</b><span>الزمن النظري (س)</span></div>
+    <div class="tile"><b>${F(qty)}</b><span>الكمية</span></div>
+    <div class="tile"><b>${R2(hrs)}</b><span>ساعات التشغيل</span></div>
+    <div class="tile"><b>${cyc?F(cyc):'—'}</b><span>زمن القطعة (ث)</span></div>
+    <div class="tile"><b>${cyc?R2(thH):'—'}</b><span>الزمن النظري (س)</span></div>
    </div>
    ${ln?`<div class="rlog-sec"><div class="t">الخطة الأسبوعية</div><div class="rlog-plan">
      <div class="g">
       <div><span>أوردر</span><b>${esc(String(ln.order||'—'))}</b></div>
       <div><span>كود</span><b>${esc(String(ln.code||'—'))}</b></div>
       <div><span>اللون</span><b>${esc(String(ln.color||'—'))}</b></div>
-      <div><span>الخطة</span><b>${nf(+ln.q||0)}</b></div>
-      <div><span>المسجَّل</span><b>${nf(prg)}</b></div>
-      <div><span>المتبقي</span><b>${nf(rem)}</b></div>
+      <div><span>الخطة</span><b>${F(+ln.q||0)}</b></div>
+      <div><span>المسجَّل</span><b>${F(prg)}</b></div>
+      <div><span>المتبقي</span><b>${F(rem)}</b></div>
      </div>
      <div class="rlog-bar"><i style="width:${pct}%"></i></div>
      <div class="muted" style="font-size:10.5px;margin-top:4px">المسجَّل = الكمية المُدهَنة على سطر الخطة · ${pct}%</div>
@@ -2062,17 +2067,17 @@ function rowLogOpen(ix){
      </div>
      ${sib.length?`<div class="rlog-sub"><div class="t">أُنشئ من المرحلة</div>
        <div class="tw" style="overflow:visible"><table class="kt"><thead><tr><th>الماكينة</th><th>التاريخ</th><th>الكمية</th><th>الساعات</th></tr></thead><tbody>
-       ${sib.map(z=>`<tr><td>${esc(String(z.wc).trim())}</td><td>${esc((typeof iso==='function'?iso(z.day):'')||'')}</td><td><b>${nf(+z.qty||0)}</b></td><td>${r2(+z.hrs||0)}</td></tr>`).join('')}
+       ${sib.map(z=>`<tr><td>${esc(String(z.wc).trim())}</td><td>${esc((typeof iso==='function'?iso(z.day):'')||'')}</td><td><b>${F(+z.qty||0)}</b></td><td>${R2(+z.hrs||0)}</td></tr>`).join('')}
        </tbody></table></div>
        <div class="muted" style="font-size:10.5px;margin-top:4px">صفوف أُنشئت من نفس تسجيل المرحلة — نفس الكمية بساعات صفر، ومرتبطة بنفس سطر الخطة إن وُجد.</div></div>`:''}
     </div>`:'<div class="muted" style="font-size:12px">لا يوجد سجل مرحلة على هذا الصف.</div>'}
    </div>
    ${st?`<div class="rlog-sec"><div class="t">بيانات التوقف</div><div class="rlog-plan"><div class="g" style="grid-template-columns:1fr 1fr">
      <div><span>السبب</span><b>${esc((r.x&&r.x.cs)||'—')}</b></div>
-     <div><span>ساعات التوقف</span><b>${r2(hrs)}</b></div>
+     <div><span>ساعات التوقف</span><b>${R2(hrs)}</b></div>
     </div></div></div>`:`<div class="rlog-sec"><div class="t">الصنف على ماكينات أخرى</div>
     ${others.length?`<div class="rlog-sub"><div class="tw" style="overflow:visible"><table class="kt"><thead><tr><th>مركز العمل</th><th>آخر تسجيل</th><th>كمية آخر يوم</th><th>الإجمالي</th><th>عدد الأيام</th></tr></thead><tbody>
-      ${others.map(g=>`<tr><td>${esc(g.wc)}</td><td>${esc(g.last>=0?String((typeof iso==='function'?iso(g.last):'')||''):'—')}</td><td>${nf(g.lq)}</td><td>${nf(g.tot)}</td><td>${g.days.size}</td></tr>`).join('')}
+      ${others.map(g=>`<tr><td>${esc(g.wc)}</td><td>${esc(g.last>=0?String((typeof iso==='function'?iso(g.last):'')||''):'—')}</td><td>${F(g.lq)}</td><td>${F(g.tot)}</td><td>${g.days.size}</td></tr>`).join('')}
     </tbody></table></div></div>`:'<div class="muted" style="font-size:12px">لم يُسجَّل هذا الصنف على ماكينة أخرى.</div>'}
     <div class="row" style="margin-top:9px"><button type="button" class="mini" data-full style="font-size:12px;font-weight:700;color:var(--acc);border-color:var(--acc);padding:5px 12px">📜 سجل الصنف الكامل</button></div>
    </div>`}
@@ -2086,7 +2091,7 @@ function rowLogOpen(ix){
  document.addEventListener('keydown',kd);
  o.onclick=e=>{if(e.target===o)close();};
  qa('[data-x]').forEach(b=>b.onclick=close);
- const bf=q('[data-full]');if(bf)bf.onclick=()=>itemLogModal(prod,wc);
+ const bf=q('[data-full]');if(bf)bf.onclick=()=>{try{if(typeof window.__itemLog==='function')window.__itemLog(prod,wc);}catch(e){console.error('rlog full',e);}};
  const bs=q('[data-stg]');if(bs)bs.onclick=()=>{close();stgxOpen(ix);};
 }
 function stgxOpen(ix){
@@ -3806,6 +3811,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
   o.onclick=e=>{if(e.target===o)o.remove();};
   setTimeout(()=>{try{qi.focus();}catch(e){}},60);
  }catch(e){console.error('item log',e);}}
+ window.__itemLog=itemLogModal;
  const _dd3=drawDrawer;
  drawDrawer=function(){_dd3.apply(this,arguments);try{const el=$('#bdrawer'),inp=$('#bd_prod');if(!el||!inp)return;const m=boardData(entryDay()).find(x=>x.n===BO.sel);if(!m)return;
   const box=document.createElement('div');box.id='bd_hist';box.style.cssText='font-size:12px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0;background:var(--soft)';
@@ -3878,7 +3884,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v82-20261223090000';window.__BUILD=BUILD;
+ const BUILD='v83-20261223091500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
