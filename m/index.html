@@ -1892,7 +1892,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   if(!BO.dr.prod&&!BO.dr.qty&&!BO.dr.hrs&&prods.length&&!m.real.length){BO.dr.prod=prods[0].prod;BO.dr.cyc=prods[0].cyc||'';}
   const rem=Math.max(0,r2(m.shiftH-m.tot)),dr=BO.dr,sh=r2(m.shiftH),mtBlock=mtUI(m,d);
   const rowH=r=>{const ix=S.data.indexOf(r),st=isStop(r),dft=r.x&&r.x.draft&&!(+r.qty||+r.hrs),sr=stgxOf(r),canStg=!st;
-    return `<div class="brow ${st?'stp':''} ${dft?'dft':''}" data-ix="${ix}"><div class="brh"><b>${st?'توقف':dft?'مسودة — أدخل الكمية والساعات':'تسجيل'}</b><span class="row" style="gap:6px;margin-inline-start:auto">${canStg?`<button type="button" class="mini" data-bstg="${ix}">${sr?'تعديل المرحلة':'⏱ سجّل المرحلة'}</button>`:''}<button type="button" class="mini del" data-bdel>حذف</button></span></div>
+    return `<div class="brow ${st?'stp':''} ${dft?'dft':''}" data-ix="${ix}"><div class="brh"><b>${st?'توقف':dft?'مسودة — أدخل الكمية والساعات':'تسجيل'}</b><span class="row" style="gap:6px;margin-inline-start:auto">${canStg?`<button type="button" class="mini" data-bstg="${ix}">${sr?'تعديل المرحلة':'⏱ سجّل المرحلة'}</button>`:''}<button type="button" class="mini" data-blog="${ix}">📜 السجل</button><button type="button" class="mini del" data-bdel>حذف</button></span></div>
      ${st?`<div class="g2"><input data-bk="hrs" type="number" step="any" value="${r.hrs||''}" placeholder="ساعات"><input data-bx="cs" value="${esc((r.x&&r.x.cs)||'')}" placeholder="السبب"></div>`
         :`<input data-bk="prod" value="${esc(r.prod)}" placeholder="الصنف"><div class="g3"><input data-bk="qty" type="number" step="any" value="${dft&&!r.qty?'':r.qty}" placeholder="الكمية"><input data-bk="hrs" type="number" step="any" value="${dft&&!r.hrs?'':(r.x&&r.x.mtAuto?r4(r.hrs):r.hrs)}" placeholder="ساعات"><input data-bk="cyc" type="number" step="any" value="${r.cyc||''}" placeholder="ث/قطعة"></div><div class="rowstg" style="margin-top:6px">${stgPickHTML(r.prod,stgImpliedKeys(r.prod,r))}</div>`}${stgxLine(r)}${mkcLine(r)}</div>`;};
   el.innerHTML=`<div class="drh"><div><b style="font-size:16px">${esc(m.wc)}</b><div class="muted">${esc(m.dept)} — ${iso(d)}</div></div><span class="row" style="gap:6px;align-items:center"><span class="pl2 ${m.status}">${m.status==='part'?'ناقص '+rem+' س':STT[m.status]}</span><button type="button" class="mini del" id="bd_wipe">حذف بيانات الماكينة اليوم</button></span></div>
@@ -1956,6 +1956,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
     const rA=rw.querySelector('.rowstg [data-stgall]');if(rA)rA.onclick=()=>{r.x=r.x||{};r.x.stg=STG_DEF.find(z=>z.g===stgPickModel(r.prod)).stages.map(st=>st.k);save();recompute();redraw();drawDrawer();};
     const rC=rw.querySelector('.rowstg [data-stgclr]');if(rC)rC.onclick=()=>{if(r.x)delete r.x.stg;save();recompute();redraw();drawDrawer();};
     const bsg=rw.querySelector('[data-bstg]');if(bsg)bsg.onclick=()=>stgxOpen(+rw.dataset.ix);
+    const blg=rw.querySelector('[data-blog]');if(blg)blg.onclick=()=>rowLogOpen(+rw.dataset.ix);
     rw.querySelector('[data-bdel]').onclick=()=>{const k=S.data.indexOf(r);if(k<0)return;S.data.splice(k,1);save();recompute();redraw();undoToast(`تم الحذف: ${r.wc} — ${r.prod||'—'}`,()=>{S.data.splice(Math.min(k,S.data.length),0,r);save();recompute();redraw();});};});
   stgWire(m,d);}
 /* ---------- سجل المرحلة والوقت لصفوف خارج الخطة (بيان إضافي، لا يدخل أي حساب) ---------- */
@@ -1987,6 +1988,107 @@ function stgxCSS(){if(document.getElementById('stgx-css'))return;const s=documen
    +`@media(max-width:760px){.modal .mbox.stgx{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;max-width:none!important;max-height:none!important;width:100%!important;height:100%!important;border-radius:0!important;margin:0!important;padding:12px 12px 0!important;overflow:hidden!important}.stgx .ft{padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}}`;
   document.head.appendChild(s);}
 const stgxRefresh=()=>{try{save()}catch(e){}try{recompute()}catch(e){}try{if(typeof drawLG==='function')drawLG()}catch(e){}try{if(typeof drawDrawer==='function')drawDrawer()}catch(e){}};
+/* ===== v82: سجل الصنف لكل صف متسجل — لوحة قراءة فقط (زر 📜 السجل في كل صف) ===== */
+function rlogCSS(){if(document.getElementById('rlog-css'))return;const s=document.createElement('style');s.id='rlog-css';
+ s.textContent=`.rlog-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0 4px}`
+  +`.rlog-tiles .tile{padding:7px 9px;border-top-width:2px;border-radius:9px}`
+  +`.rlog-tiles .tile b{font-size:16px;letter-spacing:0}`
+  +`.rlog-tiles .tile span{font-size:10.5px}`
+  +`.rlog-sec{margin-top:14px}`
+  +`.rlog-sec>.t{font-size:12px;font-weight:700;margin:0 0 6px}`
+  +`.rlog-plan{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}`
+  +`.rlog-plan .g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px 10px;font-size:12.5px}`
+  +`.rlog-plan .g span{color:var(--mut);font-size:10.5px;display:block}`
+  +`.rlog-bar{height:7px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:9px}`
+  +`.rlog-bar>i{display:block;height:100%;background:var(--good)}`
+  +`.rlog-tl{border-inline-start:3px solid var(--acc);padding-inline-start:10px;margin-inline-start:3px}`
+  +`.rlog-tl .e{font-size:12.5px;margin:0 0 10px}`
+  +`.rlog-tl .e .h{font-weight:700;font-size:13px}`
+  +`.rlog-tl .e .m{color:var(--mut);font-size:11.5px;margin-top:2px}`
+  +`.rlog-tl .e .note{margin-top:5px;background:var(--soft);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;font-size:12px}`
+  +`.rlog-sub{margin-top:9px}`
+  +`.rlog-sub .t{font-size:11.5px;font-weight:700;color:var(--mut);margin:0 0 4px}`
+  +`.rlog-sub table{width:100%;margin:0}`
+  +`.rlog-sub td,.rlog-sub th{padding:4px 6px;font-size:11.5px;white-space:nowrap}`
+  +`@media(max-width:760px){.rlog-tiles{grid-template-columns:repeat(2,1fr)}.rlog-plan .g{grid-template-columns:repeat(2,1fr)}.rlog-sub td,.rlog-sub th{padding:4px 4px;font-size:11px}}`;
+ document.head.appendChild(s);}
+function rlogDT(ms){try{const d=new Date(+ms);if(!isFinite(d.getTime()))return '';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' — '+p(d.getHours())+':'+p(d.getMinutes());}catch(e){return '';}}
+function rowLogOpen(ix){
+ const r=S.data[ix];if(!r)return;
+ stgxCSS();rlogCSS();
+ const prod=String(r.prod||'').trim(),wc=String(r.wc||'').trim(),day=(typeof iso==='function'?iso(r.day):'')||'';
+ const st=isStop(r),rec=stgxOf(r);
+ const qty=+r.qty||0,hrs=+r.hrs||0,cyc=+r.cyc||0,thH=cyc>0?qty*cyc/3600:0;
+ const ln=(r.x&&r.x.plan&&r.x.plan.l)?PL().lines.find(l=>l.id===r.x.plan.l):null;
+ const prg=ln?(progress().get(ln.id)||0):0,rem=ln?Math.max(0,(+ln.q||0)-prg):0;
+ const pct=ln&&+ln.q>0?Math.max(0,Math.min(100,Math.round(prg/(+ln.q)*100))):0;
+ let sib=[];
+ if(rec){sib=S.data.filter(z=>z!==r&&z.x&&z.x.stgRec&&((rec.ts&&z.x.stgRec.ts===rec.ts)||(z.x.stgRec.at===rec.at&&z.x.stgRec.k===rec.k)));}
+ const kk=K.norm(prod),by=new Map();
+ if(kk){for(const z of S.data){if(z===r)continue;if(z.x&&z.x.draft)continue;if(isStop(z))continue;if(K.norm(z.prod)!==kk)continue;const w=K.norm(z.wc);if(!w||w===K.norm(wc))continue;
+   let g=by.get(w);if(!g){g={wc:String(z.wc).trim(),last:-1,lq:0,tot:0,days:new Set()};by.set(w,g);}
+   const q=+z.qty||0;g.tot+=q;g.days.add(z.day);if(z.day>g.last){g.last=z.day;g.lq=q;}else if(z.day===g.last)g.lq+=q;}}
+ const others=[...by.values()].sort((a,b)=>b.last-a.last);
+ const mks=rec?((rec.ms&&rec.ms.length)?rec.ms:(rec.m?[rec.m]:[])):[];
+ const o=document.createElement('div');o.className='modal';
+ o.innerHTML=`<div class="mbox stgx" role="dialog" aria-modal="true" style="max-width:660px;width:96vw">
+  <div class="hd"><div><b style="font-size:15px">سجل الصنف</b><div class="sub">${esc(prod||'—')} · ${esc(wc||'—')} · ${esc(day||'—')}</div><div class="sub" style="font-size:11px">للقراءة فقط — التعديل من «تعديل المرحلة» أو من الصف نفسه</div></div><button type="button" class="mini" data-x>✕</button></div>
+  <div class="stgx-body">
+   <div class="rlog-tiles">
+    <div class="tile"><b>${nf(qty)}</b><span>الكمية</span></div>
+    <div class="tile"><b>${r2(hrs)}</b><span>ساعات التشغيل</span></div>
+    <div class="tile"><b>${cyc?nf(cyc):'—'}</b><span>زمن القطعة (ث)</span></div>
+    <div class="tile"><b>${cyc?r2(thH):'—'}</b><span>الزمن النظري (س)</span></div>
+   </div>
+   ${ln?`<div class="rlog-sec"><div class="t">الخطة الأسبوعية</div><div class="rlog-plan">
+     <div class="g">
+      <div><span>أوردر</span><b>${esc(String(ln.order||'—'))}</b></div>
+      <div><span>كود</span><b>${esc(String(ln.code||'—'))}</b></div>
+      <div><span>اللون</span><b>${esc(String(ln.color||'—'))}</b></div>
+      <div><span>الخطة</span><b>${nf(+ln.q||0)}</b></div>
+      <div><span>المسجَّل</span><b>${nf(prg)}</b></div>
+      <div><span>المتبقي</span><b>${nf(rem)}</b></div>
+     </div>
+     <div class="rlog-bar"><i style="width:${pct}%"></i></div>
+     <div class="muted" style="font-size:10.5px;margin-top:4px">المسجَّل = الكمية المُدهَنة على سطر الخطة · ${pct}%</div>
+   </div></div>`:''}
+   <div class="rlog-sec"><div class="t">سجل المراحل</div>
+    ${rec?`<div class="rlog-tl"><div class="e">
+      <div class="h">${esc(stgxName(rec.k)||String(rec.k||'—'))}</div>
+      <div class="m">الماكينات: ${esc(mks.length?mks.join(' · '):'—')}</div>
+      <div class="m">التاريخ والوقت: ${esc(rec.at?String(rec.at).replace('T',' — '):'—')}</div>
+      ${rec.note?`<div class="note">📝 ${esc(rec.note)}</div>`:''}
+      <div class="m">${rec.by?'سجّلها: '+esc(rec.by):'سجّلها: —'}${rec.ts?' · وقت الحفظ: '+esc(rlogDT(rec.ts)):''}</div>
+     </div>
+     ${sib.length?`<div class="rlog-sub"><div class="t">أُنشئ من المرحلة</div>
+       <div class="tw" style="overflow:visible"><table class="kt"><thead><tr><th>الماكينة</th><th>التاريخ</th><th>الكمية</th><th>الساعات</th></tr></thead><tbody>
+       ${sib.map(z=>`<tr><td>${esc(String(z.wc).trim())}</td><td>${esc((typeof iso==='function'?iso(z.day):'')||'')}</td><td><b>${nf(+z.qty||0)}</b></td><td>${r2(+z.hrs||0)}</td></tr>`).join('')}
+       </tbody></table></div>
+       <div class="muted" style="font-size:10.5px;margin-top:4px">صفوف أُنشئت من نفس تسجيل المرحلة — نفس الكمية بساعات صفر، ومرتبطة بنفس سطر الخطة إن وُجد.</div></div>`:''}
+    </div>`:'<div class="muted" style="font-size:12px">لا يوجد سجل مرحلة على هذا الصف.</div>'}
+   </div>
+   ${st?`<div class="rlog-sec"><div class="t">بيانات التوقف</div><div class="rlog-plan"><div class="g" style="grid-template-columns:1fr 1fr">
+     <div><span>السبب</span><b>${esc((r.x&&r.x.cs)||'—')}</b></div>
+     <div><span>ساعات التوقف</span><b>${r2(hrs)}</b></div>
+    </div></div></div>`:`<div class="rlog-sec"><div class="t">الصنف على ماكينات أخرى</div>
+    ${others.length?`<div class="rlog-sub"><div class="tw" style="overflow:visible"><table class="kt"><thead><tr><th>مركز العمل</th><th>آخر تسجيل</th><th>كمية آخر يوم</th><th>الإجمالي</th><th>عدد الأيام</th></tr></thead><tbody>
+      ${others.map(g=>`<tr><td>${esc(g.wc)}</td><td>${esc(g.last>=0?String((typeof iso==='function'?iso(g.last):'')||''):'—')}</td><td>${nf(g.lq)}</td><td>${nf(g.tot)}</td><td>${g.days.size}</td></tr>`).join('')}
+    </tbody></table></div></div>`:'<div class="muted" style="font-size:12px">لم يُسجَّل هذا الصنف على ماكينة أخرى.</div>'}
+    <div class="row" style="margin-top:9px"><button type="button" class="mini" data-full style="font-size:12px;font-weight:700;color:var(--acc);border-color:var(--acc);padding:5px 12px">📜 سجل الصنف الكامل</button></div>
+   </div>`}
+  </div>
+  <div class="ft">${st?'':'<button type="button" class="pri" data-stg>⏱ تعديل المرحلة</button>'}<button type="button" data-x>إغلاق</button></div>
+ </div>`;
+ document.body.appendChild(o);
+ const q=s=>o.querySelector(s),qa=s=>[...o.querySelectorAll(s)];
+ const close=()=>{o.remove();document.removeEventListener('keydown',kd);};
+ const kd=e=>{if(e.key==='Escape')close();};
+ document.addEventListener('keydown',kd);
+ o.onclick=e=>{if(e.target===o)close();};
+ qa('[data-x]').forEach(b=>b.onclick=close);
+ const bf=q('[data-full]');if(bf)bf.onclick=()=>itemLogModal(prod,wc);
+ const bs=q('[data-stg]');if(bs)bs.onclick=()=>{close();stgxOpen(ix);};
+}
 function stgxOpen(ix){
   const r=S.data[ix];if(!r)return;stgxCSS();
   const cur=stgxOf(r)||{},pad=n=>String(n).padStart(2,'0'),now=new Date();
@@ -3776,7 +3878,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v79-20261216104000';window.__BUILD=BUILD;
+ const BUILD='v82-20261223090000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
