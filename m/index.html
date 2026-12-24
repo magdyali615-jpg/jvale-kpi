@@ -3361,7 +3361,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   return `<div class="card"><h3>سجل التغييرات</h3><p class="muted">كل تعديل بيتسجل بالاسم اللي دخلت به (${esc(U())}) والوقت. السجل محفوظ في المتصفح وفي ملف البيانات (آخر 500 حركة).</p>
   <div class="row"><label>النوع</label><select id="afk"><option value="">الكل</option>${Object.entries(AK).map(([k,v])=>`<option value="${k}" ${AF.k===k?'selected':''}>${v}</option>`).join('')}</select><input id="afq" placeholder="بحث في التفاصيل أو الاسم" value="${esc(AF.q)}" style="width:240px"><button id="afc">نسخ CSV</button><span class="muted">${rows.length} حركة</span></div>
   ${rows.length?`<div class="tw" style="max-height:560px"><table class="kt"><thead><tr><th>الوقت</th><th>المستخدم</th><th>النوع</th><th>التفاصيل</th></tr></thead><tbody>${rows.slice(0,300).map(a=>`<tr><td>${fdt(a.t)}</td><td>${esc(a.u)}</td><td>${AK[a.k]||a.k}</td><td style="text-align:start">${esc(a.s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">لا توجد حركات مسجلة بعد. أي تعديل من الآن هيظهر هنا.</p>'}</div>`;}
- function bindAud(){$('#afk').onchange=e=>{AF.k=e.target.value;render();};$('#afq').oninput=e=>{AF.q=e.target.value.trim();var _p=e.target.selectionStart;render();var _e=$('#afq');if(_e){_e.focus();try{_e.setSelectionRange(_p,_p);}catch(_x){}}};$('#afq').onchange=e=>{AF.q=e.target.value.trim();render();};
+ function bindAud(){$('#afk').onchange=e=>{AF.k=e.target.value;render();};$('#afq').oninput=e=>{AF.q=e.target.value.trim();var qn=AF.q;$$('#view table tbody tr').forEach(function(tr){tr.style.display=(!qn||qHas(tr.innerText,qn))?'':'none';});};$('#afq').onchange=e=>{AF.q=e.target.value.trim();render();};
   $('#afc').onclick=()=>copy(AUD.map(a=>[fdt(a.t),a.u,AK[a.k]||a.k,String(a.s).replace(/\t|\n/g,' ')].join('\t')).join('\n'),'سجل التغييرات');}
  TABS.push(['bk','النسخ الاحتياطي والاستعادة',viewBk,bindBk],['lock','قفل الشهور',viewLock,bindLock],['audit','سجل التغييرات',viewAud,bindAud]);
  const ORDER=['home','entry','log','close','kpi','tot','dt','stops','map','set','data','bk','lock','audit','guide'];TABS.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
@@ -3889,7 +3889,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v84-20261224094048';window.__BUILD=BUILD;
+ const BUILD='v85-20261224095500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
