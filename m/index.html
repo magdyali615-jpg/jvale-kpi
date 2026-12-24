@@ -775,6 +775,11 @@ window.FB_OWNER_UID = '6LRK8sNkyXg11MB05hJJPqG0wad2';   /* always-admin fallback
 
 <script>(function(){
 'use strict';
+/* v84 — one matcher for every search box: case- and Arabic-insensitive, every typed word must match */
+function qNorm(v){return String(v==null?'':v).toLowerCase().replace(/[\u0640\u064b-\u0652\u0670]/g,'').replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064a').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);}).replace(/[۰-۹]/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);}).replace(/\s+/g,' ').trim();}
+function qWords(q){return qNorm(q).split(' ').filter(Boolean);}
+function qHas(hay,q){var t=qWords(q);if(!t.length)return true;var h=qNorm(hay);return t.every(function(x){return h.indexOf(x)>=0;});}
+function qTokHas(hay,q){var t=qWords(q);if(!t.length)return true;var w=qNorm(hay).split(/[^\p{L}\p{N}]+/u).filter(Boolean);return t.every(function(x){return w.indexOf(x)>=0;});}
 const K=window.KPI, KEY='kpi_oee_app_v1', HOSTED=!!window.HOSTED, GHC=window.GH||null;
 const $=(s,el)=>(el||document).querySelector(s), $$=(s,el)=>[...(el||document).querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1147,7 +1152,7 @@ function dtInit(){if(DT.from==null||DT.to==null){DT.from=S.settings.monthStart;D
 function dtCalc(){dtInit();const sm=new Map(),shift=+S.settings.shift||480;
   for(const r of S.data){if((r.x&&r.x.draft)||!isStop(r))continue;const k=K.norm(r.wc)+'|'+r.day;sm.set(k,(sm.get(k)||0)+(+r.hrs||0));}
   const qn=K.norm(DT.q),mm=new Map(),dset=new Set();
-  const put=(r,unm)=>{if(!(r.plan>0)||r.day<DT.from||r.day>DT.to)return;if(DT.dept&&r.dept!==DT.dept)return;if(qn&&!K.norm(r.wc).includes(qn))return;
+  const put=(r,unm)=>{if(!(r.plan>0)||r.day<DT.from||r.day>DT.to)return;if(DT.dept&&r.dept!==DT.dept)return;if(qn&&!qHas(r.wc,DT.q))return;
     const n=K.norm(r.wc);let m=mm.get(n);if(!m){m={wc:r.wc,unm:!!unm,dept:r.dept||'غير مُسند',days:new Map(),plan:0,run:0,v:0,stop:0,rec:0,oth:0,nd:0,nstop:0,worst:null};mm.set(n,m);}
     const stop=Math.max(0,r.plan-r.run),rec=Math.min((sm.get(n+'|'+r.day)||0)*60,stop),oth=stop-rec,v=DT.reason==='rec'?rec:DT.reason==='oth'?oth:stop;
     m.days.set(r.day,{plan:r.plan,run:Math.max(0,r.run),stop,rec,oth,v,auto:r.auto});m.plan+=r.plan;m.run+=Math.max(0,r.run);m.v+=v;m.stop+=stop;m.rec+=rec;m.oth+=oth;m.nd++;if(v>0.01)m.nstop++;if(!m.worst||v>m.worst.v)m.worst={d:r.day,v};dset.add(r.day);};
@@ -1247,7 +1252,7 @@ function viewMap(){
    <p class="muted"><b>يدخل في حساب المؤشرات = لا</b>: المركز لا يدخل في الاستغلال والأداء والتوافر (لتجنّب تضاعف الكميات عند عمله على نفس الأصناف والمراحل مع مركز آخر)، لكنه يظل ظاهرًا ومحسوبًا في ساعات التشغيل والتوقف والإجماليات وتتبّع الصنف، ويُحتسب توقفًا تلقائيًا إذا لم يُسجَّل في يوم عمل.</p>
    <div class="tw"><table class="kt mt"><thead><tr><th>Work Center</th><th>القسم</th><th>وردية مخصصة (دقيقة)</th><th>يدخل في حساب المؤشرات؟</th><th>ملاحظة</th><th>الحالة</th><th></th></tr></thead><tbody id="mb"></tbody></table></div></div>`;}
 function drawMapRows(){const q=K.norm($('#ms').value),df=$('#mdf').value,w=$('#mw').checked;let h='';
-  S.map.forEach((m,i)=>{const st=mapStatus(m);if(q&&!K.norm(m.name).includes(q))return;if(df&&m.dept!==df)return;if(w&&!/^⚠/.test(st))return;
+  S.map.forEach((m,i)=>{const st=mapStatus(m);if(q&&!qHas(m.name,$('#ms').value))return;if(df&&m.dept!==df)return;if(w&&!/^⚠/.test(st))return;
     h+=`<tr data-i="${i}"><td><input data-f="name" value="${esc(m.name)}" class="w"></td><td>${deptSel(m.dept,'data-f="dept"')}</td><td><input data-f="ovr" type="number" value="${m.ovr||''}" style="width:90px"></td>
     <td><select data-f="inc"><option ${m.inc!=='لا'?'selected':''}>نعم</option><option ${m.inc==='لا'?'selected':''}>لا</option></select></td><td><input data-f="note" value="${esc(m.note||'')}" class="w"></td><td class="st">${esc(st)}</td><td><button class="del" data-del="${i}">حذف</button></td></tr>`;});
   $('#mb').innerHTML=h||'<tr><td colspan="7" class="muted">لا يوجد نتائج</td></tr>';
@@ -1606,7 +1611,7 @@ function mkcBuild(o){
 
 function drawBoard(){const box=$('#bgrid');if(!box)return;const d=entryDay(),all=boardData(d),q=K.norm(BO.q);
   const dsel=$('#bdept');if(dsel){const ds=[...new Set(all.map(m=>m.dept))];if(BO.dept&&!ds.includes(BO.dept))BO.dept='';dsel.innerHTML='<option value="">كل الأقسام</option>'+ds.map(x=>`<option ${x===BO.dept?'selected':''}>${esc(x)}</option>`).join('');}
-  const base=all.filter(m=>(!BO.dept||m.dept===BO.dept)&&(!q||K.norm(m.wc).includes(q))),cnt=k=>k==='all'?base.length:base.filter(m=>m.status===k).length;
+  const base=all.filter(m=>(!BO.dept||m.dept===BO.dept)&&(!q||qHas(m.wc,BO.q))),cnt=k=>k==='all'?base.length:base.filter(m=>m.status===k).length;
   $('#bst').innerHTML=['all','todo','draft','part','ok'].map(k=>`<button type="button" class="chip pc ${BO.st===k?'on':''}" data-bst="${k}">${k==='all'?'الكل':STT[k]} <b>${cnt(k)}</b></button>`).join('');
   $$('#bst [data-bst]').forEach(b=>b.onclick=()=>{BO.st=b.dataset.bst;drawBoard();});
   const L=base.filter(m=>BO.st==='all'||m.status===BO.st);
@@ -2186,7 +2191,7 @@ const lgDay=()=>LG.d==null?entryDay():LG.d;
 function lgRange(){const d=lgDay();if(LG.mode==='day')return [d,d];if(LG.mode==='month')return [calFirst(d),calEom(d)];if(LG.mode==='all')return [-1e9,1e9];const a=LG.f==null?d:LG.f,b=LG.t==null?d:LG.t;return a<=b?[a,b]:[b,a];}
 function lgRows(){const [a,b]=lgRange(),qn=stoks(LG.q);let rows=S.data.filter(r=>r.day>=a&&r.day<=b&&!(r.x&&r.x.draft&&!(+r.qty||+r.hrs)));
   if(LG.dept)rows=rows.filter(r=>deptOfN(K.norm(r.wc))===LG.dept);
-  if(qn.length)rows=rows.filter(r=>matchScore(qn,stoksC(String(r.prod)+' '+String(r.wc)),0.75)>0);return rows;}
+  if(qn.length){const bi=rows.filter(r=>qHas(String(r.prod),LG.q));rows=bi.length?bi:rows.filter(r=>qTokHas(String(r.wc),LG.q));}return rows;}
 function lgOpen(r){EN.day=r.day;S.settings.lastEntryDay=r.day;save();BO.sel=K.norm(r.wc);BO.dr={prod:'',cyc:'',qty:'',hrs:'',cs:''};tab='entry';render();toast(`تم فتح ${r.wc} — ${iso(r.day)} في صفحة الإدخال`);}
 function drawLG(){const res=$('#lgres');if(!res)return;const [a,b]=lgRange(),rows=lgRows(),idx=new Map(S.data.map((r,i)=>[r,i]));
   $$('#lgmode [data-lgm]').forEach(x=>x.classList.toggle('pri',x.dataset.lgm===LG.mode));$$('#lgview [data-lgv]').forEach(x=>x.classList.toggle('pri',x.dataset.lgv===LG.view));
@@ -2682,7 +2687,7 @@ function drawClose(){fillCloseMonths();const all=closeItems();CL.all=all;const O
   $('#cdayc').style.display=CL.mode==='day'?'flex':'none';$('#crng').style.display=CL.mode==='range'?'flex':'none';
   const di=days.indexOf(CL.day);$('#cprev').disabled=di<=0;$('#cnext').disabled=di<0||di>=days.length-1;
   const inPeriod=i=>CL.mode==='day'?i.day===CL.day:CL.mode==='range'?(!CL.from||i.day>=CL.from)&&(!CL.to||i.day<=CL.to):true;
-  const q=K.norm(CL.q),pass=i=>(!CL.wc||i.wc===CL.wc)&&(!q||K.norm(i.name+' '+i.wc+' '+[...i.variants].join(' ')).includes(q));
+  const q=K.norm(CL.q),pass=i=>(!CL.wc||i.wc===CL.wc)&&(!q||qHas(i.name+' '+i.wc+' '+[...i.variants].join(' '),CL.q));
   const stOk=i=>!CL.status||(CL.status==='todo'?i.status!=='done':i.status===CL.status);
   const shown=all.filter(i=>inPeriod(i)&&pass(i)&&stOk(i));CL.shown=shown;const inScope=all.filter(i=>inPeriod(i)&&pass(i));
   const cnt=s=>inScope.filter(i=>i.status===s).length;
@@ -3352,11 +3357,11 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   $('#lkPrev').onclick=async()=>{const cur=iso(S.settings.monthStart).slice(0,7),ms=[...new Set(S.data.map(r=>iso(r.day).slice(0,7)))].filter(m=>m<cur);if(!ms.length)return toast('لا توجد شهور سابقة','warn');if(await ask('قفل '+ms.length+' شهر ('+ms.join('، ')+')؟','نعم، اقفل'))setLock(lockedList().concat(ms),'قفل '+ms.join('، '));};}
  const AK={data:'البيانات',import:'استيراد',restore:'استعادة',map:'الخريطة',excl:'الاستبعاد',set:'الإعدادات',lock:'القفل',sync:'مزامنة',close:'التصنيع على النظام'};
  let AF={k:'',q:''};
- function viewAud(){const rows=AUD.filter(a=>(!AF.k||a.k===AF.k)&&(!AF.q||(a.s+a.u).includes(AF.q)));
+ function viewAud(){const rows=AUD.filter(a=>(!AF.k||a.k===AF.k)&&(!AF.q||qHas(String(a.s)+' '+String(a.u),AF.q)));
   return `<div class="card"><h3>سجل التغييرات</h3><p class="muted">كل تعديل بيتسجل بالاسم اللي دخلت به (${esc(U())}) والوقت. السجل محفوظ في المتصفح وفي ملف البيانات (آخر 500 حركة).</p>
   <div class="row"><label>النوع</label><select id="afk"><option value="">الكل</option>${Object.entries(AK).map(([k,v])=>`<option value="${k}" ${AF.k===k?'selected':''}>${v}</option>`).join('')}</select><input id="afq" placeholder="بحث في التفاصيل أو الاسم" value="${esc(AF.q)}" style="width:240px"><button id="afc">نسخ CSV</button><span class="muted">${rows.length} حركة</span></div>
   ${rows.length?`<div class="tw" style="max-height:560px"><table class="kt"><thead><tr><th>الوقت</th><th>المستخدم</th><th>النوع</th><th>التفاصيل</th></tr></thead><tbody>${rows.slice(0,300).map(a=>`<tr><td>${fdt(a.t)}</td><td>${esc(a.u)}</td><td>${AK[a.k]||a.k}</td><td style="text-align:start">${esc(a.s)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">لا توجد حركات مسجلة بعد. أي تعديل من الآن هيظهر هنا.</p>'}</div>`;}
- function bindAud(){$('#afk').onchange=e=>{AF.k=e.target.value;render();};$('#afq').onchange=e=>{AF.q=e.target.value.trim();render();};
+ function bindAud(){$('#afk').onchange=e=>{AF.k=e.target.value;render();};$('#afq').oninput=e=>{AF.q=e.target.value.trim();var _p=e.target.selectionStart;render();var _e=$('#afq');if(_e){_e.focus();try{_e.setSelectionRange(_p,_p);}catch(_x){}}};$('#afq').onchange=e=>{AF.q=e.target.value.trim();render();};
   $('#afc').onclick=()=>copy(AUD.map(a=>[fdt(a.t),a.u,AK[a.k]||a.k,String(a.s).replace(/\t|\n/g,' ')].join('\t')).join('\n'),'سجل التغييرات');}
  TABS.push(['bk','النسخ الاحتياطي والاستعادة',viewBk,bindBk],['lock','قفل الشهور',viewLock,bindLock],['audit','سجل التغييرات',viewAud,bindAud]);
  const ORDER=['home','entry','log','close','kpi','tot','dt','stops','map','set','data','bk','lock','audit','guide'];TABS.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
@@ -3564,7 +3569,7 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const stOk=(q,d,a)=>{if(!PV.st)return true;const s=stP(q,d,a);return PV.st==='open'?(s==='todo'||s==='part'):s===PV.st;};
  const LFB=(t,c)=>`<span style="display:inline-block;padding:0 6px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid currentColor;color:var(${c?'--warn':'--good'});white-space:nowrap">${esc(t)}</span>`;
  function newOrders(p){const m=new Map();p.lines.forEach(x=>{if(x.arch)return;let o=m.get(x.order);if(!o)m.set(x.order,o={a:0,n:0});o.a++;if(x.lm&&x.lm.t==='n')o.n++;});const r=new Set();m.forEach((o,k)=>{if(o.n&&o.n===o.a)r.add(k);});return r;}
- function drawPlan(){const p=PL(),PRG=progress(),ANY=progressAny(),STG=progressStages(),tk=toks(PV.q);let L=p.lines.filter(l=>(PV.arch||!l.arch)&&(!PV.color||l.color===PV.color)&&(!PV.order||l.order===PV.order)&&(!PV.lf||(l.lm&&(PV.lf==='nc'||l.lm.t===PV.lf)))&&stOk(l.q,PRG.get(l.id)||0,ANY.get(l.id)||0)&&(!tk.length||hit(l.code+' '+l.short+' '+nameOf(l)+' '+l.order+' '+l.client,tk)));
+ function drawPlan(){const p=PL(),PRG=progress(),ANY=progressAny(),STG=progressStages(),tk=toks(PV.q);let L=p.lines.filter(l=>(PV.arch||!l.arch)&&(!PV.color||l.color===PV.color)&&(!PV.order||l.order===PV.order)&&(!PV.lf||(l.lm&&(PV.lf==='nc'||l.lm.t===PV.lf)))&&stOk(l.q,PRG.get(l.id)||0,ANY.get(l.id)||0)&&qHas(l.code+' '+l.short+' '+nameOf(l)+' '+l.order+' '+l.client,PV.q));
   const NEWO=newOrders(p);const UPI=upInfo();const upOf=o=>{const x=UPI.get(o);return x&&x.ms?x.ms:0;};
   {const al=p.lines.filter(x=>!x.arch&&x.lm),nn=al.filter(x=>x.lm.t==='n'),cc=al.filter(x=>x.lm.t==='c'),lf=(p.files||[]).filter(f=>!f.img).slice(-1)[0];
    $('#plLf').innerHTML=al.length?`<div class="card" style="border-color:var(--good)"><div>🆕 آخر ملف مرفوع${lf?` «${esc(lf.name)}»`:''}: <b>${nn.length}</b> سطر جديد (${NEWO.size} أوردر جديد بالكامل) · <b>${cc.length}</b> سطر معدَّل الكمية · ${PV.lf?`المعروض الآن ${L.length} سطر`:''}</div></div>`:`<p class="muted" style="margin:4px 0">لا توجد علامات لآخر ملف بعد. ستظهر عند رفع ملف الخطة التالي.</p>`;}
@@ -3707,7 +3712,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
   <div id="pk_b" class="row" style="align-items:center;margin-bottom:6px"></div><div id="pk_t"></div><div id="pk_s"></div><div class="row" style="margin-top:8px"><button id="pk_x">إغلاق</button></div></div>`;
   document.body.appendChild(o);const $o=s=>o.querySelector(s);
   const rmOf=x=>Math.max(0,x.q-(pr.get(x.id)||0));
-  const draw=()=>{const STGX=progressStages();const tk=toks(F.q);let L=p.lines.filter(x=>!x.arch&&(!F.c||x.color===F.c)&&(!tk.length||hit(x.code+' '+x.short+' '+nameOf(x)+' '+x.order+' '+x.client,tk)));
+  const draw=()=>{const STGX=progressStages();const tk=toks(F.q);let L=p.lines.filter(x=>!x.arch&&(!F.c||x.color===F.c)&&qHas(x.code+' '+x.short+' '+nameOf(x)+' '+x.order+' '+x.client,F.q));
    L=L.map(x=>({x,d:pr.get(x.id)||0})).filter(z=>F.all||z.x.q-z.d>1e-9||F.sel.has(z.x.id)).sort(F.o==='name'?(a,b)=>byName(a.x,b.x):F.o==='namez'?(a,b)=>byName(b.x,a.x):F.o==='rem'?(a,b)=>((b.x.q-b.d)-(a.x.q-a.d))||byName(a.x,b.x):(a,b)=>(dueOf(a.x.order)||'9').localeCompare(dueOf(b.x.order)||'9')||a.x.order.localeCompare(b.x.order));
    const ords=[...new Set(L.map(z=>z.x.order))];const nsel=L.filter(z=>F.sel.has(z.x.id)).length;
    $o('#pk_b').innerHTML=L.length?`<button id="pk_sall">✓ تحديد كل المعروض (${L.length})</button><select id="pk_so"><option value="">تحديد أوردر كامل…</option>${ords.map(od=>`<option value="${esc(od)}">${esc(od)} (${L.filter(z=>z.x.order===od).length})</option>`).join('')}</select>${F.sel.size?'<button id="pk_none">إلغاء كل التحديد</button>':''}<span class="muted">${nsel} من ${L.length} متعلّم</span>`:'';
@@ -3884,7 +3889,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v83-20261223091500';window.__BUILD=BUILD;
+ const BUILD='v84-20261224094048';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
