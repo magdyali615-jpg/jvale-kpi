@@ -616,9 +616,9 @@ if(typeof module!=='undefined') module.exports=api; else root.KPI=api;
        db.doc(path).set(obj) / .delete() / .onSnapshot(cb,err)
        db.collection('rows').onSnapshot(cb,err)   (snapshot.docChanges())
 -->
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="../vendor/firebase/app-compat.js"></script>
+<script src="../vendor/firebase/auth-compat.js"></script>
+<script src="../vendor/firebase/firestore-compat.js"></script>
 <script>
 /* v11: encrypted emergency snapshot helpers (key is embedded: this hides the file from casual browsing only, it is not real secrecy) */
 window.__SNAP=(function(){let k=null,kb0='';
