@@ -1,0 +1,31 @@
+name: rolling page backup
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'm/index.html'
+permissions:
+  contents: write
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 2
+      - name: Keep the previous page version in one file per page
+        run: |
+          BEFORE="${{ github.event.before }}"
+          mkdir -p backups/last
+          if ! git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git fetch --depth=1 origin "$BEFORE" 2>/dev/null || true; fi
+          if git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git show "$BEFORE:index.html" > backups/last/index.prev.html; fi
+          if git cat-file -e "$BEFORE:m/index.html" 2>/dev/null; then git show "$BEFORE:m/index.html" > backups/last/m.prev.html; fi
+          if ! git diff --quiet; then
+            git config user.name "jvale-sync"
+            git config user.email "jvale-sync@users.noreply.github.com"
+            git add backups/last
+            git commit -m "backup: previous page version (rolling) [skip ci]"
+            git push
+          fi
