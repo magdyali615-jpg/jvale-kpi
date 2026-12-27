@@ -10,6 +10,12 @@ on:
         description: 'One-time: day docs allowed to have fewer rows than the snapshot, e.g. d46327'
         required: false
         default: ''
+      rebuild_snapshot:
+        description: 'One-time: rebuild the snapshot from Firebase even if the guard aborts (emergency mode or local edits)'
+        required: false
+        default: '0'
+        type: choice
+        options: ['0', '1']
 concurrency:
   group: snapshot-sync
   cancel-in-progress: false
@@ -31,6 +37,7 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           ACCEPT_DECREASE: ${{ github.event.inputs.accept_decrease }}
+          REBUILD_SNAPSHOT: ${{ github.event.inputs.rebuild_snapshot }}
         run: node .github/scripts/snapshot-sync.mjs
       - name: Commit if changed
         run: |
