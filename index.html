@@ -373,10 +373,11 @@ if(typeof module!=='undefined') module.exports=api; else root.KPI=api;
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 /* v11: encrypted emergency snapshot helpers (key is embedded: this hides the file from casual browsing only, it is not real secrecy) */
-window.__SNAP=(function(){const KEYB='QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VLc=';let k=null;
+window.__SNAP=(function(){const KEYB='QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VLc=';let k=null,kb0='';
  const b2u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const u2b=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);};
- async function key(){return k||(k=await crypto.subtle.importKey('raw',b2u(KEYB),'AES-GCM',false,['encrypt','decrypt']));}
+ function kb(){let s='';try{s=window.__snapKey||localStorage.getItem('jvale_snap_key')||'';}catch(e){s=window.__snapKey||'';}return s||KEYB;}
+ async function key(){const b=kb();if(k&&b===kb0)return k;kb0=b;k=await crypto.subtle.importKey('raw',b2u(b),'AES-GCM',false,['encrypt','decrypt']);return k;}
  async function gz(u8){if(!window.CompressionStream)return null;const cs=new CompressionStream('gzip'),w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer());}
  async function gunzip(u8){const ds=new DecompressionStream('gzip'),w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
  async function enc(obj){let raw=new TextEncoder().encode(JSON.stringify(obj)),z=0;const g=await gz(raw);if(g){raw=g;z=1;}const iv=crypto.getRandomValues(new Uint8Array(12)),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(),raw));return JSON.stringify({v:1,z:z,iv:u2b(iv),ct:u2b(ct)});}
@@ -2811,7 +2812,7 @@ async function cloudFlush(){if(!CLOUD.db||!CLOUD.canWrite||!cloudReady())return;
     const A=window.__any;
     if(A('entry','data','bk')){for(const [day,rows] of by){const j=JSON.stringify(rows);if(CLOUD.rows.get(day)!==j){await CLOUD.db.doc('rows/d'+day).set({day,n:rows.length,j});CLOUD.rows.set(day,j);}}
     for(const day of [...CLOUD.rows.keys()])if(!by.has(day)&&CLOUD.rows.get(day)!=='[]'){await CLOUD.db.doc('rows/d'+day).set({day,n:1,j:'[]'});CLOUD.rows.set(day,'[]');}}
-    if(A('map','set','tg','data','bk','lock')){const cj=sharedCfg();if(cj!==CLOUD.cfg){await CLOUD.db.doc('cfg/main').set({j:cj});CLOUD.cfg=cj;}}
+    if(A('map','set','tg','data','bk','lock')){const cj=sharedCfg();if(cj!==CLOUD.cfg){await CLOUD.db.doc('cfg/main').set({j:cj},{merge:true});CLOUD.cfg=cj;}}
     if(A('close','bk')){const kj=JSON.stringify(S.closedD||{});if(kj!==CLOUD.closed){await CLOUD.db.doc('cfg/closed').set({j:kj});CLOUD.closed=kj;}}
     if(A('planEdit','bk')){const pj=sharedPlan();if(pj!==CLOUD.plan){await CLOUD.db.doc('cfg/plan').set({j:pj});CLOUD.plan=pj;}}
     if(A('audit','bk')){const aj=sharedAudit();if(aj!==CLOUD.audit){await CLOUD.db.doc('cfg/audit').set({j:aj});CLOUD.audit=aj;}}
@@ -2827,7 +2828,7 @@ function onRows(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.
     const j0=(ch.doc.data()||{}).j;if(typeof j0!=='string')continue;const arr=JSON.parse(j0),j=JSON.stringify(arr);if(known===j)continue;const dirty=known!==undefined&&mine!==known;CLOUD.rows.set(day,j);if(dirty||mine===j)continue;
     S.data=S.data.filter(r=>r.day!==day).concat(arr.map(a=>({wc:a[0],day,prod:a[1],cyc:a[2],qty:a[3],hrs:a[4],x:a[5]||null})));changed=true;}
   CLOUD.got.rows=true;afterRemote(changed);}
-function onCfg(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)CLOUD.fromCache=true;let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.cfg){const dirty=CLOUD.cfg!==''&&sharedCfg()!==CLOUD.cfg;CLOUD.cfg=j;if(!dirty&&sharedCfg()!==j){const o=JSON.parse(j);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];changed=true;}CLOUD.cfg=sharedCfg();}CLOUD.got.cfg=true;afterRemote(changed);}
+function onCfg(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)CLOUD.fromCache=true;let changed=false;const j=snap.exists?(snap.data()||{}).j:null;try{const _k=snap.exists?(snap.data()||{}).k:null;if(typeof _k==='string'&&_k){window.__snapKey=_k;localStorage.setItem('jvale_snap_key',_k);}}catch(e){}if(typeof j==='string'&&j!==CLOUD.cfg){const dirty=CLOUD.cfg!==''&&sharedCfg()!==CLOUD.cfg;CLOUD.cfg=j;if(!dirty&&sharedCfg()!==j){const o=JSON.parse(j);S.settings=Object.assign({},S.settings,o.settings,{selDay:S.settings.selDay,lastEntryDay:S.settings.lastEntryDay});S.depts=o.depts||S.depts;S.map=o.map||[];S.excl=o.excl||[];S.daysOff=o.daysOff||[];changed=true;}CLOUD.cfg=sharedCfg();}CLOUD.got.cfg=true;afterRemote(changed);}
 function onPlan(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)CLOUD.fromCache=true;let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.plan){const dirty=CLOUD.plan!==''&&sharedPlan()!==CLOUD.plan;CLOUD.plan=j;if(!dirty&&sharedPlan()!==j){const p=JSON.parse(j);if(p)S.plan=p;changed=true;}CLOUD.plan=sharedPlan();}CLOUD.got.plan=true;afterRemote(changed);}
 function onAudit(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)CLOUD.fromCache=true;let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.audit){const dirty=CLOUD.audit!==''&&sharedAudit()!==CLOUD.audit;CLOUD.audit=j;if(!dirty&&sharedAudit()!==j){const a=JSON.parse(j);if(a)S.audit=a;changed=true;}CLOUD.audit=sharedAudit();}CLOUD.got.audit=true;afterRemote(changed);}
 function onClosed(snap){if(snap.metadata&&snap.metadata.fromCache&&!snap.metadata.hasPendingWrites)CLOUD.fromCache=true;let changed=false;const j=snap.exists?(snap.data()||{}).j:null;if(typeof j==='string'&&j!==CLOUD.closed){const dirty=CLOUD.closed!==''&&JSON.stringify(S.closedD||{})!==CLOUD.closed;CLOUD.closed=j;if(!dirty&&JSON.stringify(S.closedD||{})!==j){S.closedD=JSON.parse(j);changed=true;}CLOUD.closed=JSON.stringify(S.closedD||{});}CLOUD.got.closed=true;afterRemote(changed);}
