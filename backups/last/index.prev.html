@@ -357,6 +357,15 @@ html[data-theme=dark] .pv-bad{background:rgba(240,116,107,.14);color:#f08a82}
 }
 </style>
 
+<style id="pv90">
+.pv90bar{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 14px;border-radius:12px;background:rgba(154,91,0,.10);border:1px solid rgba(154,91,0,.30);color:var(--warn);font-size:12.5px;line-height:1.6}
+.pv90bar .pv90dot{width:9px;height:9px;border-radius:50%;background:var(--warn);margin-top:6px;flex:none}
+.pv90bar div>b{display:block;font-size:13px;margin-bottom:3px}
+.pv90bar div>span{display:block;opacity:.92}
+.pv90bar button{flex:none;margin-inline-start:auto;background:var(--card);border:1px solid rgba(154,91,0,.35);color:var(--warn);font-weight:700;border-radius:9px;padding:6px 12px;cursor:pointer}
+@media(max-width:700px){.pv90bar{flex-wrap:wrap}.pv90bar button{margin-inline-start:0;width:100%}}
+</style>
+
 </head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
@@ -962,6 +971,76 @@ function pv89Data(v){
     return out.slice(0,8);
   }catch(e){console.error('pv89Data',e);return [];}
 }
+
+/* ===== v90: شارة الرفع المعلّق + طابور العرض (عرض فقط — لا تغيّر طريقة الكتابة أو المزامنة) ===== */
+function pv90Pending(){
+  const out=[];
+  try{
+    if(!HOSTED)return out;
+    const by=rowsByDay();
+    for(const [d,rows] of by){const j=JSON.stringify(rows);if(CLOUD.rows.get(d)!==j)out.push({day:d,n:rows.length,rows:rows});}
+  }catch(e){console.error('pv90Pending',e);}
+  return out;
+}
+function pv90State(){
+  const p=pv90Pending();
+  const offline=(typeof navigator!=='undefined'&&navigator.onLine===false);
+  const err=!!(CLOUD&&CLOUD.status==='err');
+  return {p:p,show:p.length>0&&(offline||err),offline:offline,err:err};
+}
+function pv90Mount(){
+  try{
+    const host=document.getElementById('view');
+    if(!host)return;
+    const st=pv90State(),bar=document.getElementById('pv90bar');
+    if(!st.show){if(bar)bar.remove();return;}
+    const el=bar||document.createElement('div');
+    if(!bar){el.id='pv90bar';el.className='pv90bar';host.insertBefore(el,host.firstChild);}
+    const rows=st.p.reduce((s,x)=>s+x.n,0);
+    el.innerHTML='<span class="pv90dot"></span><div><b>'+(st.offline?'لا يوجد اتصال — التسجيل شغال':'التحديث لم يُرفع للموقع')+'</b>'
+      +'<span>'+(st.p.length===1?'يوم واحد':st.p.length===2?'يومين':st.p.length+' أيام')+' و'+(rows===1?'صف واحد':rows===2?'صفين':rows+' صفوف')+' على الجهاز ولسه ما اترفعوش. ما تقفلش الصفحة قبل الرفع.</span></div>'
+      +'<button type="button" id="pv90open">عرض الطابور</button>';
+    const b=document.getElementById('pv90open');if(b)b.onclick=pv90Sheet;
+  }catch(e){console.error('pv90Mount',e);}
+}
+function pv90Sheet(){
+  try{
+    document.querySelectorAll('#pv90sheet').forEach(e=>e.remove());
+    const st=pv90State();
+    const list=st.p.slice().sort((a,b)=>a.day-b.day);
+    const fm=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    const body=list.map(x=>{
+      const rs=x.rows.map(r=>'<tr><td class="dn">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+fm(r[3])+'</td><td>'+fm(r[4])+'</td></tr>').join('');
+      return '<details class="chk"><summary><b>'+iso(x.day)+'</b> — '+x.n+' صف</summary><div class="tw"><table class="kt"><thead><tr><th>مركز العمل</th><th>الصنف</th><th>الكمية</th><th>الساعات</th></tr></thead><tbody>'+rs+'</tbody></table></div></details>';
+    }).join('')||'<p class="muted">لا يوجد صفوف معلّقة.</p>';
+    const m=document.createElement('div');m.className='modal';m.id='pv90sheet';
+    m.innerHTML='<div class="mbox" style="max-width:760px;max-height:86vh;overflow:auto"><h3 style="margin-top:0">صفوف بانتظار الرفع ('+list.length+' يوم)</h3>'
+      +'<p class="muted" style="margin:0 0 10px">دي الصفوف الموجودة على الجهاز ولسه ما وصلتش للموقع. الرفع بيحصل تلقائيًا لما الشبكة ترجع؛ الزر تحت بيحاول دلوقتي.</p>'
+      +body
+      +'<div class="row" style="margin-top:12px"><button class="pri" id="pv90up">ارفع الآن</button><button id="pv90close">إغلاق</button></div>'
+      +'<p class="muted" style="margin:10px 0 0;font-size:12px">لو قفلت الصفحة قبل الرفع، الصفوف دي بتضيع — سيبها مفتوحة لحد ما تترفع.</p></div>';
+    document.body.appendChild(m);
+    m.onclick=e=>{if(e.target===m)m.remove();};
+    const c=document.getElementById('pv90close');if(c)c.onclick=()=>m.remove();
+    const u=document.getElementById('pv90up');
+    if(u)u.onclick=async()=>{u.disabled=true;const t0=u.textContent;u.textContent='جارٍ الرفع…';
+      try{if(typeof cloudFlush==='function')await cloudFlush();}catch(e){console.error('pv90up',e);}
+      m.remove();pv90Mount();
+      try{toast(CLOUD&&CLOUD.status==='ok'?'✔ تم رفع الصفوف للموقع':'⚠ لم يكتمل الرفع — جرّب تاني','')}catch(e){u.disabled=false;u.textContent=t0;}};
+  }catch(e){console.error('pv90Sheet',e);}
+}
+function pv90Install(){
+  try{
+    if(window.__pv90inst)return;window.__pv90inst=1;
+    const orig=render;
+    render=function(){const r=orig.apply(this,arguments);try{pv90Mount();}catch(e){}return r;};
+    window.addEventListener('online',()=>{try{pv90Mount();}catch(e){}});
+    window.addEventListener('offline',()=>{try{pv90Mount();}catch(e){}});
+    setInterval(()=>{try{pv90Mount();}catch(e){}},8000);
+    pv90Mount();
+  }catch(e){console.error('pv90Install',e);}
+}
+pv90Install();
 
 /* ---------- quick command palette (Ctrl/Cmd+K) ---------- */
 function openPalette(){if($('#pal'))return;const sd=()=>S.settings.selDay,vi=()=>R.validDays.indexOf(sd());
@@ -3838,7 +3917,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v89-20261227133100';window.__BUILD=BUILD;
+ const BUILD='v90-20261227134100';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
