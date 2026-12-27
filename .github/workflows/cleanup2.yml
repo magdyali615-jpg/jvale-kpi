@@ -1,0 +1,19 @@
+name: one-off cleanup 2 (mobile page backups)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Remove the old mobile page backups
+        run: |
+          git rm -q m/index.backup-*.html
+          git config user.name "jvale-sync"
+          git config user.email "jvale-sync@users.noreply.github.com"
+          git commit -m "cleanup: drop 22 old mobile page backups"
+          git push
