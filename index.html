@@ -373,10 +373,10 @@ if(typeof module!=='undefined') module.exports=api; else root.KPI=api;
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 /* v11: encrypted emergency snapshot helpers (key is embedded: this hides the file from casual browsing only, it is not real secrecy) */
-window.__SNAP=(function(){const KEYB='QtQjMK99+LbgUiyW2vxrlrgzMjvqyTl3MqbIel+2VLc=';let k=null,kb0='';
+window.__SNAP=(function(){let k=null,kb0='';
  const b2u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const u2b=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);};
- function kb(){let s='';try{s=window.__snapKey||localStorage.getItem('jvale_snap_key')||'';}catch(e){s=window.__snapKey||'';}return s||KEYB;}
+ function kb(){let s='';try{s=window.__snapKey||localStorage.getItem('jvale_snap_key')||'';}catch(e){s=window.__snapKey||'';}return s;}
  async function key(){const b=kb();if(k&&b===kb0)return k;kb0=b;k=await crypto.subtle.importKey('raw',b2u(b),'AES-GCM',false,['encrypt','decrypt']);return k;}
  async function gz(u8){if(!window.CompressionStream)return null;const cs=new CompressionStream('gzip'),w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer());}
  async function gunzip(u8){const ds=new DecompressionStream('gzip'),w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer());}
