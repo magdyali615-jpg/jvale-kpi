@@ -601,7 +601,29 @@ details.card[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
 #bst{flex-wrap:wrap!important;overflow:visible!important;display:flex!important;width:100%!important;gap:6px!important;height:auto!important}
 
 </style>
-</head><body>
+<style id="pv87">
+.pv-st{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.pv-ok{background:rgba(24,121,78,.12);color:var(--good)}
+.pv-warn{background:rgba(154,91,0,.13);color:var(--warn)}
+.pv-bad{background:rgba(179,38,30,.12);color:var(--bad)}
+.pv-chips{margin:2px 0 10px}
+#pvpath .pvt td{padding:9px 12px;white-space:nowrap}
+#pvpath .pvt th{white-space:nowrap}
+html[data-theme=dark] .pv-ok{background:rgba(95,211,154,.14);color:#5fd39a}
+html[data-theme=dark] .pv-warn{background:rgba(240,180,90,.15);color:#f0b45a}
+html[data-theme=dark] .pv-bad{background:rgba(240,116,107,.14);color:#f08a82}
+.pv-mob{display:none}
+@media(max-width:760px){
+  .pv-desk{display:none!important}
+  .pv-mob{display:block}
+  .pv-mrow{padding:9px 2px;border-bottom:1px solid var(--line)}
+  .pv-mrow:last-child{border-bottom:0}
+  .pv-mh{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px}
+  .pv-mb{font-size:12px;color:var(--mut);margin-top:3px}
+  .pv-mb b{color:var(--ink)}
+  #pvpath .chips .chip{font-size:11.5px}
+}
+</style></head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
 
@@ -3290,7 +3312,75 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
  const GN={home:'الرئيسية',entry:'الإنتاج',log:'الإنتاج',close:'الإنتاج',kpi:'الأداء',tot:'الأداء',dt:'الأداء',stops:'الأداء',qc:'الأداء',rpt:'الأداء',tg:'البيانات الأساسية',map:'البيانات الأساسية',set:'البيانات الأساسية',data:'النظام',bk:'النظام',lock:'النظام',roles:'النظام',audit:'النظام',guide:'النظام'};
  const nf=v=>v==null?'—':(Math.round(v*10)/10).toLocaleString('en-US',{maximumFractionDigits:1});
  const stH=(v,t)=>v==null?'':(v>=t-1e-9?`<span class="st-up">▲ +${((v-t)*100).toFixed(1)}</span>`:`<span class="st-dn">▼ ${((v-t)*100).toFixed(1)}</span>`);
- function viewHome(){
+ /* ===== v87: خطة الوصول إلى الهدف + تنبيهات التراجع (إضافات عرض فقط — لا تمس حساب المؤشرات) ===== */
+function pv87Workdays(){
+  const off=new Set(S.daysOff||[]),wk=new Set(Array.isArray(S.settings.weekOff)?S.settings.weekOff:[5,6]),out=[];
+  for(let d=R.pFrom;d<=R.pTo;d++){if(off.has(d))continue;if(wk.has(K.serToDate(d).getUTCDay()))continue;out.push(d);}
+  return out;
+}
+function pv87Path(){
+  try{
+    const wd=pv87Workdays();
+    if(!wd.length||!R.validDays.length)return '';
+    const last=R.validDays[R.validDays.length-1];
+    const elapsed=wd.filter(d=>d<=last).length, rem=wd.filter(d=>d>last);
+    if(!elapsed||!rem.length)return '';
+    const tgt=+TGT.u||0.85;
+    const rows=R.monthTable().map(r=>{
+      const rs=(R.recs||[]).filter(x=>x.dept===r.dept&&!x.noKpi&&x.plan>0);
+      const days=new Set(rs.map(x=>x.day)).size;
+      if(!days||r.u==null||!r.cap)return null;
+      const capDay=r.cap/days,rateDay=r.qty/days,monthCap=capDay*wd.length;
+      const need=Math.max(0,(tgt*monthCap-r.qty)/rem.length),inc=rateDay?need/rateDay-1:0;
+      const st=(r.u>=tgt-1e-9)?['فوق الهدف','pv-ok']:(need<=rateDay?['في المسار','pv-ok']:(inc<=0.15?['قريب','pv-warn']:['متأخر','pv-bad']));
+      return {dept:r.dept,u:r.u,need:need,rate:rateDay,inc:inc,st:st};
+    }).filter(Boolean);
+    if(!rows.length)return '';
+    rows.sort((a,b)=>b.inc-a.inc);
+    const late=rows.filter(x=>x.u<tgt-1e-9).length, extra=rows.reduce((s,x)=>s+Math.max(0,x.need-x.rate),0);
+    const fm=v=>nf(Math.round(v));
+    const body=rows.map(x=>'<tr><td class="dn">'+esc(x.dept)+'</td>'
+      +'<td style="font-weight:700;color:'+(x.u<tgt-1e-9?'var(--bad)':'var(--good)')+'">'+pc(x.u)+'</td>'
+      +'<td>'+fm(x.need)+' قطعة/يوم</td><td>'+fm(x.rate)+' قطعة/يوم</td>'
+      +'<td>'+(x.inc>0.005?'زيادة '+Math.round(x.inc*100)+'%':'—')+'</td>'
+      +'<td><span class="pv-st '+x.st[1]+'">'+x.st[0]+'</span></td></tr>').join('');
+    return '<div class="card" id="pvpath"><h3>خطة الوصول إلى الهدف — المطلوب في الأيام الباقية</h3>'
+      +'<div class="chips pv-chips"><span class="chip">الأيام الباقية: '+rem.length+' أيام إنتاج ('+iso(rem[0]).slice(5)+' ← '+iso(rem[rem.length-1]).slice(5)+')</span>'
+      +'<span class="chip">أقسام تحت الهدف: '+late+'</span>'
+      +'<span class="chip">زيادة مطلوبة يوميًا: '+fm(extra)+' قطعة</span></div>'
+      +'<div class="tw pv-desk"><table class="kt pvt"><thead><tr><th>القسم</th><th>الاستغلال الحالي</th><th>المطلوب يوميًا</th><th>المعدل الحالي</th><th>الزيادة المطلوبة</th><th>الحالة</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+      +'<div class="pv-mob">'+rows.map(x=>'<div class="pv-mrow"><div class="pv-mh"><b>'+esc(x.dept)+'</b><span class="pv-st '+x.st[1]+'">'+x.st[0]+'</span></div>'
+        +'<div class="pv-mb"><b>'+pc(x.u)+'</b> · محتاج <b>'+fm(x.need)+'</b> قطعة/يوم · الحالي '+fm(x.rate)+(x.inc>0.005?' · <b>زيادة '+Math.round(x.inc*100)+'%</b>':'')+'</div></div>').join('')+'</div>'
+      +'<p class="muted">«المطلوب يوميًا» = الكمية اليومية التي توصل القسم إلى '+Math.round(tgt*100)+'% بنهاية الفترة، محسوبة على طاقة الأيام الباقية. «الزيادة المطلوبة» = الفرق عن معدل الأيام المنقضية.</p></div>';
+  }catch(e){console.error('pv87Path',e);return '';}
+}
+function pv87Trend(){
+  const out=[];
+  try{
+    const tgt=+TGT.u||0.85;
+    if(!R.validDays.length)return out;
+    const last=R.validDays[R.validDays.length-1];
+    const lastRows=R.dayTable(last),series={};
+    R.validDays.forEach(d=>{R.dayTable(d).forEach(r=>{(series[r.dept]=series[r.dept]||[]).push(r);});});
+    (S.depts||[]).forEach(dp=>{
+      const arr=series[dp]||[];
+      let n=0;
+      for(let i=arr.length-1;i>=0;i--){
+        const row=arr[i];
+        if(!row||row.u==null)break;
+        if(row.u<tgt-1e-9)n++;else break;
+      }
+      if(n>=3){
+        const cur=lastRows.find(r=>r.dept===dp);
+        const dw=n===1?'يوم إنتاج واحد':n===2?'يومَي إنتاج متتاليين':(n<=10?n+' أيام إنتاج متتالية':n+' يوم إنتاج متتاليًا');
+        out.push('📉 <b>'+esc(dp)+'</b> أقل من الهدف '+dw+' — الاستغلال '+(cur?pc(cur.u):'—')+' (الهدف '+Math.round(tgt*100)+'%)');
+      }
+    });
+  }catch(e){console.error('pv87Trend',e);}
+  return out;
+}
+
+function viewHome(){
   const mt=R.monthTable(),H=mtPlantOf(R),sum=k=>H.depts.reduce((s,r)=>s+(+r[k]||0),0),P=H.plant;
   const defs=[['u','استغلال الطاقة','qty','cap','الكمية الفعلية','الطاقة القصوى'],['p','الأداء OEE','ideal','run','الزمن المثالي','زمن التشغيل'],['a','التوافر OEE','run2','plan','زمن التشغيل','الزمن المخطط']];
   const dser=k=>{const ds=R.validDays.slice(-14);return ds.map(d=>{const t=R.dayTable(d).map(r=>r[k]).filter(x=>x!=null&&isFinite(x));return t.length?t.reduce((s,x)=>s+x,0)/t.length:null;});};
@@ -3302,9 +3392,9 @@ new MutationObserver(fhQ).observe(document.body,{childList:true,subtree:true});w
   const cell=(r,k,a,b,t)=>`<td class="pct ${cls(r[k],t)}">${pc(r[k])}${stH(r[k],t)}<span class="nm">${nf(r[a])} / ${nf(r[b])}</span></td>`;
   const tbl=`<div class="tw"><table class="kt"><thead><tr><th>القسم</th><th>استغلال الطاقة (الكمية / الطاقة)</th><th>الأداء (مثالي / تشغيل)</th><th>التوافر (تشغيل / مخطط)</th></tr></thead><tbody>${H.depts.map(r=>`<tr><td class="dn">${esc(r.dept)}</td>${cell(r,'u','qty','cap',TGT.u)}${cell(r,'p','ideal','run',TGT.p)}${cell(r,'a','run2','plan',TGT.a)}</tr>`).join('')}</tbody></table></div>`;
   const hs=health(),au=R.autoList.filter(r=>!r.noKpi);
-  const al=[...hs.map(esc),...(au.length?[`⏸ ${au.length} حالة توقف تلقائي (ماكينة غير مسجلة في Data) خلال ${R.pWord}`]:[])];
+  const al=[...pv87Trend(),...hs.map(esc),...(au.length?[`⏸ ${au.length} حالة توقف تلقائي (ماكينة غير مسجلة في Data) خلال ${R.pWord}`]:[])];
   const links=[['entry','تسجيل البيانات'],['kpi','مؤشرات الأداء'],['dt','ساعات التوقف'],['map','مراكز العمل'],['data','استيراد البيانات']].filter(l=>tabAllowed(l[0])).map(l=>`<button data-go="${l[0]}">${l[1]}</button>`).join('');
-  return `<div class="row" id="hmopt"><label>مقام التوافر</label><select id="hma"><option value="prod">أيام الإنتاج فقط (وفق البوابة)</option><option value="all">كل أيام العمل المخططة</option></select><label>استغلال المصنع</label><select id="hmb"><option value="ach">نسبة إنجاز الهدف (متوسط القسم ÷ 85%) — وفق البوابة</option><option value="val">متوسط القيم الفعلية للأقسام</option></select><span class="muted">كل أرقام ومقارنات الصفحة تتبع هذين الاختيارين</span></div>${stripHtml}
+  return `<div class="row" id="hmopt"><label>مقام التوافر</label><select id="hma"><option value="prod">أيام الإنتاج فقط (وفق البوابة)</option><option value="all">كل أيام العمل المخططة</option></select><label>استغلال المصنع</label><select id="hmb"><option value="ach">نسبة إنجاز الهدف (متوسط القسم ÷ 85%) — وفق البوابة</option><option value="val">متوسط القيم الفعلية للأقسام</option></select><span class="muted">كل أرقام ومقارنات الصفحة تتبع هذين الاختيارين</span></div>${stripHtml}${pv87Path()}
    <div class="card"><h3>الأقسام — ${esc(R.pLabel)} <span class="muted" style="font-weight:400;font-size:12.5px">(الرقم تحت كل نسبة = القيمتان المحسوب منهما)</span></h3>${mt.length?tbl:'<p class="muted">لا توجد بيانات في هذه الفترة.</p>'}</div>
    <div class="grid2"><div class="card"><h3>تنبيهات</h3>${al.length?`<ul class="hm-al">${al.map(x=>`<li>${x}</li>`).join('')}</ul>`:'<p class="muted">✔ لا توجد تنبيهات</p>'}</div>
    <div class="card"><h3>اختصارات</h3><div class="hm-links">${links}</div></div></div>`;
@@ -3965,7 +4055,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v86-20261227125500';window.__BUILD=BUILD;
+ const BUILD='v87-20261227131000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
