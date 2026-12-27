@@ -22,15 +22,27 @@ jobs:
           ref: main
           fetch-depth: 2
       - name: Keep the previous page version in one file per page
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -u
           BEFORE="${{ inputs.before_sha || github.event.before }}"
           if [ -z "$BEFORE" ]; then BEFORE=$(git rev-parse HEAD~1); fi
           echo "backing up $BEFORE"
           mkdir -p backups/last
-          if ! git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git fetch --depth=1 origin "$BEFORE" 2>/dev/null || true; fi
-          if git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git show "$BEFORE:index.html" > backups/last/index.prev.html; fi
-          if git cat-file -e "$BEFORE:m/index.html" 2>/dev/null; then git show "$BEFORE:m/index.html" > backups/last/m.prev.html; fi
-          if git cat-file -e "$BEFORE:xlsx.js" 2>/dev/null; then git show "$BEFORE:xlsx.js" > backups/last/xlsx.prev.js; fi
+          TREE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/git/trees/$BEFORE?recursive=1")
+          get() {
+            sha=$(echo "$TREE" | jq -r --arg p "$1" '[.tree[] | select(.path==$p) | .sha][0] // ""')
+            if [ -z "$sha" ]; then echo "no $1 at $BEFORE"; return 0; fi
+            code=$(curl -sS -o "$2" -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github.raw" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/git/blobs/$sha")
+            if [ "$code" = "200" ]; then echo "saved $1 ($(wc -c < "$2") bytes)"; else rm -f "$2"; echo "failed $1 ($code)"; fi
+          }
+          get index.html backups/last/index.prev.html
+          get m/index.html backups/last/m.prev.html
+          get xlsx.js backups/last/xlsx.prev.js
           git add backups/last
           if ! git diff --cached --quiet; then
             git config user.name "jvale-sync"
