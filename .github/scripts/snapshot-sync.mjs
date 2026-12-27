@@ -24,9 +24,14 @@ const cfg = await g('cfg/main'), closed = await g('cfg/closed'), plan = await g(
 const accept = (process.env.ACCEPT_DECREASE || '').split(',').map(s => s.trim()).filter(s => /^d[0-9]+$/.test(s));
 if (accept.length) console.log('Accepting a lower row count for:', accept.join(','));
 const verdict = decide(old, { rows, cfg, closed, plan, audit }, accept);
-if (verdict.action === 'abort') { console.error('ABORT, nothing written:', verdict.reason); process.exit(1); }
-if (verdict.action === 'noop') { console.log('No change, nothing written.'); process.exit(0); }
-console.log('Will update:', verdict.changed.join(','));
+// REBUILD_SNAPSHOT=1 (one-off, manual dispatch only): rebuild the snapshot from Firebase even when the guard aborts.
+// Needed when the snapshot is left in emergency mode or holds local edits; without it the guard blocks every run forever.
+const rebuild = process.env.REBUILD_SNAPSHOT === '1';
+if (verdict.action === 'abort') {
+  if (!rebuild) { console.error('ABORT, nothing written:', verdict.reason); process.exit(1); }
+  console.log('REBUILD (one-off): guard ignored, it said:', verdict.reason);
+} else if (verdict.action === 'noop') { console.log('No change, nothing written.'); process.exit(0); }
+console.log('Will update:', verdict.action === 'abort' ? 'full rebuild from Firebase' : verdict.changed.join(','));
 
 const base = {};
 for (const [k, j] of Object.entries(rows)) base[k] = hash(j);
