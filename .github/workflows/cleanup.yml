@@ -1,0 +1,21 @@
+name: one-off cleanup (old page backups)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Remove old backups and one-off patch files
+        run: |
+          git rm -q index.backup-*.html
+          git rm -q .github/scripts/patch-snapkey.mjs .github/scripts/patch-snapkey2.mjs
+          git rm -q .github/workflows/patch-snapkey.yml .github/workflows/patch-snapkey2.yml
+          git config user.name "jvale-sync"
+          git config user.email "jvale-sync@users.noreply.github.com"
+          git commit -m "cleanup: drop 49 old page backups and the one-off patch files"
+          git push
