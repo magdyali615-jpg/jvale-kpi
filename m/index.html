@@ -623,7 +623,24 @@ html[data-theme=dark] .pv-bad{background:rgba(240,116,107,.14);color:#f08a82}
   .pv-mb b{color:var(--ink)}
   #pvpath .chips .chip{font-size:11.5px}
 }
-</style></head><body>
+</style><style id="pv88">
+#pvp2 .pv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.p2list{display:flex;flex-direction:column;gap:8px}
+.p2r{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(120px,2.2fr) 70px 150px;gap:10px;align-items:center;font-size:13px}
+.p2n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p2b{background:var(--soft);border:1px solid var(--line);border-radius:8px;height:16px;overflow:hidden;display:block}
+.p2b>i{display:block;height:100%;border-radius:7px 0 0 7px}
+.p2i{background:var(--acc)}
+.p2u{background:var(--warn)}
+.p2r>b{font-weight:700;white-space:nowrap}
+.p2r>small{color:var(--mut);white-space:nowrap}
+@media(max-width:700px){
+ .p2r{grid-template-columns:1fr auto;grid-template-areas:"n b" "bar bar" "m m";gap:4px 8px}
+ .p2n{grid-area:n}.p2r>b{grid-area:b}.p2b{grid-area:bar}.p2r>small{grid-area:m}
+}
+</style>
+
+</head><body>
 <header><h1><span class="brand">Jvale</span><span class="sep">|</span>قسم الإنتاج<small>منظومة متابعة مؤشرات الأداء الصناعي (OEE)</small></h1><label class="btn">فتح ملف<input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.json" hidden></label><button id="xr" class="excel-export" title="اختر قسمًا أو أكثر أو كل الأقسام لتصدير شيت مستقل لكل قسم">⬇ تصدير تقرير الأقسام Excel</button><span id="savest" class="pill ok"></span><button id="bk" title="حفظ في ملف على جهازك (يُحدَّد المكان مرة واحدة ثم يتم الحفظ تلقائيًا)">حفظ الآن</button><button id="rs">استعادة الإعدادات الأولية</button></header>
 <div id="tabs"></div><main id="view"></main><div id="toasts"></div>
 
@@ -1256,7 +1273,28 @@ function dtCalc(){dtInit();const sm=new Map(),shift=+S.settings.shift||480;
   const days=[...dset].sort((a,b)=>a-b),dtot=new Map();ms.forEach(m=>m.days.forEach((c,d)=>dtot.set(d,(dtot.get(d)||0)+c.v)));
   const sum=k=>ms.reduce((s,m)=>s+m[k],0);
   return {ms,all,days,dtot,plan:sum('plan'),run:sum('run'),v:sum('v'),stop:sum('stop'),rec:sum('rec'),oth:sum('oth'),shift,unm:ms.filter(m=>m.unm).length};}
-function viewDT(){dtInit();return `<div class="card hotc"><h3>ساعات التشغيل والتوقف لكل مركز عمل في المصنع — يوم بيوم وإجمالي الشهر (مقارنة بالوردية)</h3>
+/* ===== v88: باريتو أسباب التوقف (إضافة عرض فقط — لا تمس حساب المؤشرات) ===== */
+function pv88Pareto(){
+  try{
+    const from=DT.from,to=DT.to;
+    const rows=(S.data||[]).filter(r=>r.day>=from&&r.day<=to&&K.norm(r.prod)==='توقف');
+    if(!rows.length)return '';
+    const by=new Map(); let tot=0;
+    rows.forEach(r=>{const h=+r.hrs||0; if(h<=0)return; tot+=h; const c=((r.x&&r.x.cs)||'').trim()||'بدون سبب مسجّل'; by.set(c,(by.get(c)||0)+h);});
+    if(!(tot>0))return '';
+    const arr=[...by.entries()].map(([c,h])=>({c:c,h:h})).sort((a,b)=>b.h-a.h);
+    const mx=arr[0].h; let cum=0;
+    const bars=arr.map((x,i)=>{cum+=x.h/tot;const unk=x.c==='بدون سبب مسجّل';
+      return '<div class="p2r"><span class="p2n">'+(i+1)+'. '+esc(x.c)+'</span><span class="p2b"><i class="'+(unk?'p2u':'p2i')+'" style="width:'+(x.h/mx*100).toFixed(1)+'%"></i></span><b>'+r2(x.h)+' س</b><small class="muted">'+Math.round(x.h/tot*100)+'% — تراكمي '+Math.round(cum*100)+'%</small></div>';}).join('');
+    const top=arr[0];
+    return '<div class="card" id="pvp2"><h3>أسباب التوقف — باريتو الأسباب المسجّلة ('+iso(from).slice(5)+' ← '+iso(to).slice(5)+')</h3>'
+      +'<div class="pv-chips"><span class="chip">إجمالي التوقف المسجّل '+r2(tot)+' ساعة</span><span class="chip">عدد الأسباب '+arr.length+'</span><span class="chip">أكبر سبب: '+esc(top.c)+' '+Math.round(top.h/tot*100)+'%</span></div>'
+      +'<div class="p2list">'+bars+'</div>'
+      +'<p class="muted">تُحسب من صفوف التوقف المسجّلة في Data داخل الفترة المختارة. فرق الوردية والتوقف التلقائي غير المسجّل يظهر في جدول التوقف أسفل بخيار «غير المسجّل».</p></div>';
+  }catch(e){console.error('pv88Pareto',e);return '';}
+}
+
+function viewDT(){dtInit();return pv88Pareto()+`<div class="card hotc"><h3>ساعات التشغيل والتوقف لكل مركز عمل في المصنع — يوم بيوم وإجمالي الشهر (مقارنة بالوردية)</h3>
   <div class="row"><label>من</label><input type="date" id="dtf" value="${iso(DT.from)}"><label>إلى</label><input type="date" id="dtt" value="${iso(DT.to)}"><button id="dtm">الشهر كله</button><button id="dtd">اليوم المختار</button>
    <label>القسم</label><select id="dtdp"><option value="">كل الأقسام</option>${S.depts.map(d=>`<option>${esc(d)}</option>`).join('')}</select><input id="dtq" placeholder="🔍 بحث بالماكينة" style="width:170px" value="${esc(DT.q)}"></div>
   <div class="row"><label>الخلايا بـ</label><select id="dtu"><option value="h">ساعات</option><option value="m">دقائق</option><option value="p">% من الوردية</option></select><label>المعروض في الجدول اليومي</label><select id="dtsh"><option value="stop">التوقف</option><option value="run">التشغيل</option><option value="both">التشغيل / التوقف</option></select><label>مصدر التوقف</label><select id="dtr"><option value="all">كل التوقف</option><option value="rec">المسجّل في Data فقط (صفوف توقف)</option><option value="oth">غير المسجّل (فرق الوردية + التوقف التلقائي)</option></select>
@@ -4055,7 +4093,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v87-20261227131000';window.__BUILD=BUILD;
+ const BUILD='v88-20261227132500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
