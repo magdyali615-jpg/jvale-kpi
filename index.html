@@ -935,15 +935,43 @@ function bindDash(){const again=()=>{const y=window.scrollY;render();window.scro
   $$('.ring .rv[data-cu]').forEach(cu);drawTrend();
   $$('[data-lg]').forEach(b=>b.onclick=()=>{const k=b.dataset.lg;if(DB.hide.has(k))DB.hide.delete(k);else if(DB.hide.size<2)DB.hide.add(k);b.classList.toggle('off',DB.hide.has(k));drawTrend();});
   $$('.tile[data-go]').forEach(t=>{const go=()=>{const d=S.settings.selDay;if(t.dataset.go==='dt'){DT.from=DT.to=d;tab='dt';}else tab='entry';render();};t.onclick=go;t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});}
+/* ===== v89: البحث السريع يبحث في البيانات نفسها (إضافة عرض فقط) ===== */
+function pv89Data(v){
+  try{
+    if(!v||v.length<2)return [];
+    const fmt=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    const out=[],seen=new Set();
+    const add=(t,a)=>{const k=K.norm(t);if(seen.has(k))return;seen.add(k);out.push({t:t,a:a});};
+    const wcS=new Map(),prS=new Map();
+    (S.data||[]).forEach(r=>{const p=K.norm(r.prod);if(p==='توقف')return;
+      const kw=K.norm(r.wc),o=wcS.get(kw)||{d:new Set(),q:0};o.d.add(r.day);o.q+=+r.qty||0;wcS.set(kw,o);
+      const kp=K.norm(r.prod),p2=prS.get(kp)||{n:r.prod,d:new Set(),q:0};p2.d.add(r.day);p2.q+=+r.qty||0;prS.set(kp,p2);});
+    (S.map||[]).filter(m=>K.norm(m.name).includes(v)).slice(0,3).forEach(m=>{
+      const st=wcS.get(K.norm(m.name));
+      add('🏭 '+m.name+' — '+(m.dept||'بدون قسم')+(st?' · '+st.d.size+' يوم مسجل · '+fmt(st.q)+' قطعة':' · لا يوجد تسجيل'),
+        ()=>{LG.q=m.name;LG.mode='all';tab='log';render();});});
+    [...prS.values()].filter(o=>K.norm(o.n).includes(v)).sort((a,b)=>b.q-a.q).slice(0,3).forEach(o=>{
+      add('📦 '+o.n+' — صنف · '+o.d.size+' يوم مسجل · '+fmt(o.q)+' قطعة',
+        ()=>{LG.q=o.n;LG.mode='all';tab='log';render();});});
+    try{
+      const lines=(S&&S.plan&&Array.isArray(S.plan.lines))?S.plan.lines:[];
+      lines.filter(l=>{const s=Object.keys(l).filter(k=>typeof l[k]==='string').map(k=>l[k]).join(' ');return K.norm(s).includes(v);}).slice(0,2)
+        .forEach(l=>{const ord=l.order||l.no||l.code||l.id||'—';
+          add('📋 أوردر '+ord+(l.prod?' — '+l.prod:'')+(l.qty?' · خطة '+fmt(+l.qty):''),()=>{tab='plan';render();});});
+    }catch(e){}
+    return out.slice(0,8);
+  }catch(e){console.error('pv89Data',e);return [];}
+}
+
 /* ---------- quick command palette (Ctrl/Cmd+K) ---------- */
 function openPalette(){if($('#pal'))return;const sd=()=>S.settings.selDay,vi=()=>R.validDays.indexOf(sd());
   const go=k=>()=>{tab=k;render();};
   const items=TABS.filter(t=>tabAllowed(t[0])).map(t=>({t:'انتقال إلى: '+t[1],a:go(t[0])})).concat([{t:'تبديل المظهر (تلقائي / فاتح / داكن)',a:cycleTheme},{t:'حفظ الآن',a:()=>$('#bk').click()},{t:'تصدير تقرير Excel',a:()=>$('#xr').click()},{t:'فتح ملف…',a:()=>$('#file').click()},
     {t:'اليوم السابق (مؤشرات الأداء)',a:()=>{const i=vi();if(i>0){S.settings.selDay=R.validDays[i-1];save();tab='kpi';render();}}},{t:'اليوم التالي (مؤشرات الأداء)',a:()=>{const i=vi();if(i>=0&&i<R.validDays.length-1){S.settings.selDay=R.validDays[i+1];save();tab='kpi';render();}}}]);
-  const m=document.createElement('div');m.className='modal pal';m.id='pal';m.innerHTML='<div class="palb"><input id="palq" placeholder="اكتب للبحث عن تبويب أو أمر…  (↑ ↓ Enter — Esc للإغلاق)" autocomplete="off"><div id="pall"></div></div>';document.body.appendChild(m);
+  const m=document.createElement('div');m.className='modal pal';m.id='pal';m.innerHTML='<div class="palb"><input id="palq" placeholder="ابحث في البيانات أو الأوامر: مركز عمل، صنف، أوردر…  (↑ ↓ Enter — Esc)" autocomplete="off"><div id="pall"></div></div>';document.body.appendChild(m);
   let sel=0,list=items;const draw=()=>{$('#pall').innerHTML=list.map((x,i)=>`<div class="pali ${i===sel?'on':''}" data-i="${i}">${esc(x.t)}</div>`).join('')||'<div class="pali muted">لا يوجد نتائج</div>';$$('.pali[data-i]').forEach(e=>{e.onclick=()=>run(+e.dataset.i);e.onmousemove=()=>{if(sel!==+e.dataset.i){sel=+e.dataset.i;$$('.pali').forEach(z=>z.classList.toggle('on',+z.dataset.i===sel));}};});const on=$('.pali.on');if(on)on.scrollIntoView({block:'nearest'});};
   const close=()=>{m.remove();};const run=i=>{const x=list[i];close();if(x)x.a();};
-  const q=$('#palq');q.oninput=()=>{const v=K.norm(q.value);list=items.filter(x=>K.norm(x.t).includes(v));sel=0;draw();};
+  const q=$('#palq');q.oninput=()=>{const v=K.norm(q.value);list=pv89Data(v).concat(items.filter(x=>K.norm(x.t).includes(v)));sel=0;draw();};
   q.onkeydown=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowDown'){e.preventDefault();sel=Math.min(list.length-1,sel+1);draw();}else if(e.key==='ArrowUp'){e.preventDefault();sel=Math.max(0,sel-1);draw();}else if(e.key==='Enter'){e.preventDefault();run(sel);}};
   m.onclick=e=>{if(e.target===m)close();};draw();q.focus();}
 function viewLog(){
@@ -3810,7 +3838,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v88-20261227132500';window.__BUILD=BUILD;
+ const BUILD='v89-20261227133100';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
