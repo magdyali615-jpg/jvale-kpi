@@ -5,6 +5,12 @@ on:
     paths:
       - 'index.html'
       - 'm/index.html'
+      - 'xlsx.js'
+  workflow_dispatch:
+    inputs:
+      before_sha:
+        description: 'Commit whose pages become the rolling backup (default: the commit before this one)'
+        required: false
 permissions:
   contents: write
 jobs:
@@ -17,15 +23,20 @@ jobs:
           fetch-depth: 2
       - name: Keep the previous page version in one file per page
         run: |
-          BEFORE="${{ github.event.before }}"
+          BEFORE="${{ inputs.before_sha || github.event.before }}"
+          if [ -z "$BEFORE" ]; then BEFORE=$(git rev-parse HEAD~1); fi
+          echo "backing up $BEFORE"
           mkdir -p backups/last
           if ! git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git fetch --depth=1 origin "$BEFORE" 2>/dev/null || true; fi
           if git cat-file -e "$BEFORE:index.html" 2>/dev/null; then git show "$BEFORE:index.html" > backups/last/index.prev.html; fi
           if git cat-file -e "$BEFORE:m/index.html" 2>/dev/null; then git show "$BEFORE:m/index.html" > backups/last/m.prev.html; fi
-          if ! git diff --quiet; then
+          if git cat-file -e "$BEFORE:xlsx.js" 2>/dev/null; then git show "$BEFORE:xlsx.js" > backups/last/xlsx.prev.js; fi
+          git add backups/last
+          if ! git diff --cached --quiet; then
             git config user.name "jvale-sync"
             git config user.email "jvale-sync@users.noreply.github.com"
-            git add backups/last
             git commit -m "backup: previous page version (rolling) [skip ci]"
             git push
+          else
+            echo "nothing to back up"
           fi
