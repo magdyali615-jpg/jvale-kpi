@@ -3917,7 +3917,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v90-20261227134100';window.__BUILD=BUILD;
+ const BUILD='v91-20261228090500';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -4456,6 +4456,65 @@ setInterval(()=>{if(isOwner()&&tokGet()&&!window.__fallback&&cloudReady()&&!QS.l
 })();
 
 render();pill();if(HOSTED)cloudInit();else if(GHC)ghInit();else initFile();});
+})();
+</script>
+<style id="v91tables">
+/* ===== v91: tables fit their panel — no column is clipped, wide tables scroll cleanly ===== */
+table.kt{table-layout:auto;width:100%}
+table.kt th{white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.3;vertical-align:middle;max-width:210px}
+table.kt th small{display:block;font-weight:400;font-size:11px;opacity:.85;margin-top:2px}
+table.kt td{white-space:normal;overflow-wrap:break-word;vertical-align:middle}
+table.kt td.dn,table.kt td:first-child{white-space:normal}
+table.kt td.cell1{white-space:nowrap}
+table.kt td.pct,table.kt td.num,table.kt td[data-num]{white-space:nowrap}
+table.kt th.srt::after{white-space:nowrap}
+/* wide tables: a scrollbar you can actually see and grab */
+.tw{overflow:auto;max-height:min(72vh,calc(100vh - 170px));scrollbar-width:thin;scrollbar-color:rgba(20,58,92,.45) transparent;overscroll-behavior:contain}
+.tw::-webkit-scrollbar{height:11px;width:11px}
+.tw::-webkit-scrollbar-track{background:transparent}
+.tw::-webkit-scrollbar-thumb{background:rgba(20,58,92,.38);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+.tw::-webkit-scrollbar-thumb:hover{background:rgba(20,58,92,.6);background-clip:content-box}
+/* downtime day-matrix: tighter day cells, first column stays readable */
+.dtm td.dtc{min-width:26px;padding-inline:3px}
+.dtm th:first-child,.dtm td:first-child{min-width:110px;max-width:140px;white-space:normal}
+table.kt.dtm th,table.kt.dtm td{padding-inline:4px}
+table.kt.dtm th{font-size:11.5px}
+table.kt.dtm td{font-size:12.5px}
+/* a table that is still wider than its panel gets the compact layout (marked by the script below) */
+.tw.ovx table.kt th,.tw.ovx table.kt td{padding-inline:7px}
+.tw.ovx table.kt th{font-size:11.5px;padding-block:9px}
+.tw.ovx table.kt td{font-size:12.5px}
+.tw.ovx table.kt:has(thead th:nth-child(14)) th,.tw.ovx table.kt:has(thead th:nth-child(14)) td{padding-inline:4px}
+.tw.ovx table.kt.sticky1 th,.tw.ovx table.kt.sticky1 td{padding-inline:4px}
+.tw.ovx table.kt.sticky1 th{font-size:11.5px}
+/* mobile card tables: the label wraps instead of being cut */
+#view table.mcards td,#view table.mcards td::before{white-space:normal}
+#view table.mcards td{flex-wrap:wrap;row-gap:1px}
+#view table.mcards td::before{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){
+  table.kt th,table.kt td{overflow-wrap:anywhere}
+  .tw{max-height:none}
+}
+</style>
+<script>
+/* v91: mark tables still wider than their panel so they get the compact layout */
+(function(){
+  function fit(){try{
+    document.querySelectorAll('#view table.kt td').forEach(function(td){
+      if(td.dataset.fw)return;td.dataset.fw='1';
+      if(td.closest('table.mcards'))return;
+      var txt=(td.textContent||'').trim();
+      if(td.children.length===0&&txt.length<=22)td.classList.add('cell1');
+    });
+    document.querySelectorAll('#view .tw').forEach(function(w){
+      var t=w.querySelector('table');if(!t)return;
+      w.classList.toggle('ovx',t.scrollWidth>w.clientWidth+2);
+    });
+  }catch(e){}}
+  try{var r=window.render;if(typeof r==='function'){window.render=function(){var x=r.apply(this,arguments);try{fit();}catch(e){}return x;};}}catch(e){}
+  window.addEventListener('resize',function(){setTimeout(fit,150);});
+  document.addEventListener('click',function(){setTimeout(fit,80);},true);
+  setTimeout(fit,700);
 })();
 </script>
 </body></html>
