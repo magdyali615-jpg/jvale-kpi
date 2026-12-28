@@ -1662,16 +1662,14 @@ function stgCardHTML(m,d){
     const SHORT={unload:'تفريغ',asm:'تجميع',chg:'شحن',elec:'كهرباء',pack:'تغليف',tibAsm:'تجميع',tibCE:'شحن وكهرباء'};
     const grp=new Map();
     inf.items.forEach(it=>{
-      const ks=STG_ALL.filter(s=>s.g===it.g&&s.kw.some(k=>stgN(it.prod).includes(stgN(k)))).map(s=>s.k);
-      const names=[...new Set(ks.map(k=>SHORT[k]||k))];
-      const key=names.join(' + ')||'بدون مرحلة محددة';
-      const g=grp.get(key)||{label:key,qty:0,mins:0,one:names.length===1};
-      g.qty+=it.qty;g.mins+=it.hrs*60;grp.set(key,g);
+      const ks=(it.st&&it.st.length)?STG_ALL.filter(s=>s.g===it.g&&it.st.indexOf(s.name)>=0&&!(s.k==='pack'&&!stgN(it.prod).includes(stgN('تغليف')))).map(s=>s.k):STG_ALL.filter(s=>s.g===it.g&&s.kw.some(k=>stgN(it.prod).includes(stgN(k)))).map(s=>s.k);
+      const keys=[...new Set(ks.length?ks:['__none'])];
+      keys.forEach(k=>{const g=grp.get(k)||{label:k==='__none'?'بدون مرحلة محددة':((STG_ALL.find(z=>z.k===k)||{}).name||SHORT[k]||k),qty:0,mins:0,one:true};g.qty+=it.qty;g.mins+=it.hrs*60;grp.set(k,g);});
     });
     const rows=[...grp.values()].sort((a,b)=>b.mins-a.mins);
-    const tot=rows.reduce((a,r)=>a+r.mins,0);
+    const allM=rows.reduce((a,r)=>a+r.mins,0), tot=inf.mins;/*v93stg*/
     const theoK=+S.settings.theo||0, done=inf.q.m1+inf.q.m2, kpi=theoK>0?done*theoK/STG_CAP*100:0;
-    const segs=rows.map((r,i)=>{const p=STG_CAP>0?r.mins/STG_CAP*100:0;return '<i title="'+esc(r.label)+'" style="width:'+Math.min(100,p).toFixed(2)+'%;background:'+PAL[i%PAL.length]+'"></i>';}).join('');
+    const segs=rows.map((r,i)=>{const p=allM>0?r.mins/allM*100:0;return '<i title="'+esc(r.label)+'" style="width:'+Math.min(100,p).toFixed(2)+'%;background:'+PAL[i%PAL.length]+'"></i>';}).join('');
     capBlock='<div style="margin-top:10px;border-top:1px dashed var(--line);padding-top:8px">'
       +'<div class="row" style="justify-content:space-between;align-items:baseline;gap:8px"><div style="font-weight:700;font-size:12.5px">نصيب كل مرحلة من وقتها المتاح ('+STG_CAP+' دقيقة للمرحلة)</div>'
       +'<div class="muted" style="font-size:11.5px">كل مرحلة تُقاس على '+STG_CAP+' دقيقة خاصة بها — المراحل تعمل بالتوازي</div></div>'
@@ -1683,7 +1681,7 @@ function stgCardHTML(m,d){
       +'<tr class="tot"><td class="dn">إجمالي دقائق اليوم</td><td style="text-align:center">'+r2(done)+'</td><td style="text-align:center">'+r2(tot)+'</td><td style="text-align:center">—</td><td></td></tr>'
       +'</tbody></table>'
       +'<div style="font-size:11.5px;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--soft)">مؤشر استغلال الطاقة: <b>'+r2(done)+'</b> ثلاجات مكتملة × <b>'+r2(theoK)+'</b> دقيقة ÷ '+STG_CAP+' = <b>'+r2(kpi)+'%</b> — الوقت النظري للثلاجة يُعدَّل من «الاستبعاد والإعدادات».</div>'
-      +'<div class="muted" style="font-size:11px;margin-top:4px">الدقائق من صفوف التسجيل الفعلي، وكل مرحلة تُقاس على 480 دقيقة خاصة بها لأن المراحل تعمل بالتوازي.</div></div>';
+      +'<div class="muted" style="font-size:11px;margin-top:4px">الدقائق من صفوف التسجيل الفعلي، وكل مرحلة تُقاس على 480 دقيقة خاصة بها لأن المراحل تعمل بالتوازي، فمجموع دقائق المراحل قد يزيد عن دقائق اليوم.</div></div>';
   }
   const overStrip=over?`<div class="hs warn" style="margin-top:8px;display:block">ساعات اليوم المسجّلة ${r2(inf.mins/60)} س (${r2(inf.mins)} دقيقة) — زيادة ${r2(inf.mins-STG_CAP)} دقيقة عن الحد 480. التوزيع متوقف حتى تصحيح ساعات الصفوف أعلاه.</div>`:'';
   const btns=`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button type="button" class="pri" id="stg_dist" ${over?'disabled':''}>وزّع الساعات على المراحل</button>
