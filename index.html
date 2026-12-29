@@ -1636,7 +1636,8 @@ function stgCalc(d,pins){
   STG_DEF.forEach(g=>g.stages.forEach(s=>{const q=inf.items.filter(i=>i.g===g.g&&i.st.indexOf(s.name)>=0).reduce((a,i)=>a+i.qty,0),t=stgMin(s.k);
     if(s.k==='pack'&&!inf.items.some(i=>i.g===g.g&&stgN(i.prod).includes(stgN('تغليف'))))return;
     if(s.k==='chg'&&!inf.items.some(i=>i.g===g.g&&stgAllowedKeys(i.prod).indexOf('chg')>=0))return;
-    list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,ppl:stgPpl(s.k),w:Math.round(t*q/stgPpl(s.k)*10)/10,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
+    const _ppl=stgPpl(s.k),_qq=+q||0,_w=_qq>1?(t*_qq/_ppl):(_qq===1?t:0);/*v98: فرد واحد = الوقت كامل، والقسمة على الأفراد للكمية > 1 فقط*/
+    list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,ppl:_ppl,w:Math.round(_w*10)/10,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
   const T=Math.round(list.reduce((a,r)=>a+r.w,0)*10)/10;
   list.forEach(r=>{r.share=T>0?r.w/T*100:0;});
   let pinned=0,pinW=0;
@@ -1717,7 +1718,7 @@ function stgCardHTML(m,d){
   let tbl='';
   if(list){
     tbl=`<table style="width:100%;font-size:11.5px;margin-top:8px;border-collapse:collapse"><thead><tr>
-      <th style="text-align:right;padding:3px">المرحلة</th><th>دقيقة/ثلاجة</th><th>ثلاجات</th><th>أفراد</th><th>الوزن<br><span style="font-weight:400;font-size:10px">د × ث ÷ أ</span></th><th>النظري (د)</th><th>الحصة</th><th>الساعات</th><th>الدقائق</th><th>الكفاءة</th><th>الحالة</th></tr></thead><tbody>`;
+      <th style="text-align:right;padding:3px">المرحلة</th><th>دقيقة/ثلاجة</th><th>ثلاجات</th><th>أفراد</th><th>الوزن<br><span style="font-weight:400;font-size:10px">ثلاجة واحدة: د · أكثر: د × ث ÷ أ</span></th><th>النظري (د)</th><th>الحصة</th><th>الساعات</th><th>الدقائق</th><th>الكفاءة</th><th>الحالة</th></tr></thead><tbody>`;
     STG_DEF.forEach(g=>{
       tbl+=`<tr class="subr"><td class="dn">${esc(g.label)}</td><td colspan="2" style="text-align:center">${r2(inf.q[g.g])}</td><td colspan="8" class="muted">الزمن النظري للثلاجة: ${r2(g.stages.reduce((a,s)=>a+stgMin(s.k),0))} دقيقة${(g.g==='m1'&&inf.items.some(i=>i.g==='m1'&&stgNoShip(i.prod)))?' — ومنها سقارة '+r2(g.stages.reduce((a,s)=>a+(s.k==='chg'?0:stgMin(s.k)),0))+' دقيقة (بدون شحن فريون)':''}</td></tr>`;
       g.stages.forEach(s=>{const r=list.find(x=>x.k===s.k);if(!r)return;const e=stgEff(r),st=stgStatus(e);
@@ -1729,7 +1730,7 @@ function stgCardHTML(m,d){
     });
     const sumAct=list.reduce((a,r)=>a+r.act,0);
     tbl+=`<tr class="tot"><td class="dn">الإجمالي</td><td></td><td style="text-align:center">${r2(inf.q.m1+inf.q.m2)}</td><td></td><td style="text-align:center">${r2(list.reduce((a,r)=>a+r.w,0))}</td><td style="text-align:center">${r2(list.reduce((a,r)=>a+r.theo,0))}</td><td style="text-align:center">100%</td><td style="text-align:center">${r2(sumAct/60)} س</td><td style="text-align:center">${r2(sumAct)}</td><td style="text-align:center">${sumAct>0?r2(list.reduce((a,r)=>a+r.theo,0)/sumAct*100)+'%':''}</td><td></td></tr></tbody></table>
-      <div class="muted" style="font-size:11px;margin-top:4px">التوزيع على أساس وزن المرحلة = دقائق المرحلة × عدد الثلاجات ÷ عدد الأفراد، والحصة = وزن المرحلة ÷ مجموع الأوزان، ثم ساعات المرحلة = ساعات اليوم × الحصة (فتساوي المراحل ساعات اليوم بالضبط). كتابة ساعات مرحلة يدويًا تثبّتها، والباقي يتوزّع على الفاضل، وفارق التقريب يُحمَّل على أكبر مرحلة ليكون المجموع مطابقًا لساعات اليوم. السطور تُحفظ منفصلة ولا تدخل في حساب المؤشرات. مرحلة التغليف لا تدخل في التوزيع إلا إذا كان لها صف «تغليف» مسجَّل في نفس اليوم — التغليف يوم منفصل عن التجميع.</div>`;
+      <div class="muted" style="font-size:11px;margin-top:4px">التوزيع على أساس وزن المرحلة: لثلاجة واحدة = دقائق المرحلة كما هي بدون قسمة على الأفراد، ولأكثر من ثلاجة = دقائق المرحلة × عدد الثلاجات ÷ عدد الأفراد، والحصة = وزن المرحلة ÷ مجموع الأوزان، ثم ساعات المرحلة = ساعات اليوم × الحصة (فتساوي المراحل ساعات اليوم بالضبط). كتابة ساعات مرحلة يدويًا تثبّتها، والباقي يتوزّع على الفاضل، وفارق التقريب يُحمَّل على أكبر مرحلة ليكون المجموع مطابقًا لساعات اليوم. السطور تُحفظ منفصلة ولا تدخل في حساب المؤشرات. مرحلة التغليف لا تدخل في التوزيع إلا إذا كان لها صف «تغليف» مسجَّل في نفس اليوم — التغليف يوم منفصل عن التجميع.</div>`;
   }
   return `<div style="margin:12px 0;padding:10px;border:1px solid ${over?'var(--bad)':'var(--line)'};border-radius:10px;background:var(--soft)">
     <h4 style="margin:0 0 6px">مراحل إنتاج الثلاجة — توزيع ساعات اليوم</h4>
@@ -3944,7 +3945,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v97-20261229112119';window.__BUILD=BUILD;
+ const BUILD='v98-20261229113942';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
