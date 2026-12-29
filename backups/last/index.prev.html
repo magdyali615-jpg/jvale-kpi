@@ -1605,6 +1605,12 @@ const STG_DEF=[
    {k:'tibCE',name:'شحن وتجميع الكهرباء',wc:'Refrigirators Charging & Electricity',d:60,kw:['شحن','شجن','كهرباء']}]}
 ];
 const STG_ALL=STG_DEF.reduce((a,g)=>a.concat(g.stages.map(s=>({k:s.k,name:s.name,wc:s.wc,d:s.d,kw:s.kw,g:g.g,glabel:g.label}))),[]);
+/* ===== v97 — ثلاجات سقارة تُستلم جاهزة من الخارج: لا مرحلة شحن فريون لها ===== */
+const STG_NOSHIP='سقارة';
+const stgNoShip=p=>stgN(p).includes(stgN(STG_NOSHIP));
+function stgStageDefs(prod){const g=stgPickModel(prod||''),d=STG_DEF.find(x=>x.g===g);return d?d.stages.filter(s=>!(s.k==='chg'&&stgNoShip(prod))):[];}
+function stgAllowedKeys(prod){return stgStageDefs(prod).map(s=>s.k);}
+function stgCleanKeys(prod,keys){const a=stgAllowedKeys(prod);return (Array.isArray(keys)?keys:[]).filter(k=>a.indexOf(k)>=0);}
 const STG={d:null,list:null,pins:{},msg:''};
 function stgCfg(){const o=(S.settings.stageMin=S.settings.stageMin||{});STG_ALL.forEach(s=>{if(typeof o[s.k]!=='number')o[s.k]=s.d;});return o;}
 function stgRec(){const o=(S.settings.stageRec=S.settings.stageRec||{});return o;}
@@ -1618,8 +1624,9 @@ function stgRows(d){return dayRows(d).filter(r=>!(r.x&&r.x.draft)&&!isStop(r)&&K
 function stgInfo(d){
   const rows=stgRows(d),q={m1:0,m2:0},items=[];let mins=0;
   rows.forEach(r=>{const nm=stgN(r.prod),g=stgModelOf(r.prod),qy=+r.qty||0,hr=+r.hrs||0;mins+=hr*60;
-    const cnt=nm.includes(stgN('كاملة'))||nm.includes(stgN('تجميع'));
-    const st=(r.x&&Array.isArray(r.x.stg)&&r.x.stg.length)?STG_ALL.filter(s=>s.g===g&&r.x.stg.indexOf(s.k)>=0).map(s=>s.name):(cnt?STG_ALL.filter(s=>s.g===g).map(s=>s.name):STG_ALL.filter(s=>s.g===g&&s.kw.some(k=>nm.includes(stgN(k)))).map(s=>s.name));
+    const cnt=nm.includes(stgN('كاملة'))||nm.includes(stgN('تجميع')),alw=stgAllowedKeys(r.prod);
+    const ks=(r.x&&Array.isArray(r.x.stg)&&r.x.stg.length)?stgCleanKeys(r.prod,r.x.stg):(cnt?alw:STG_ALL.filter(s=>s.g===g&&s.kw.some(k=>nm.includes(stgN(k)))).map(s=>s.k).filter(k=>alw.indexOf(k)>=0));
+    const st=STG_ALL.filter(s=>s.g===g&&ks.indexOf(s.k)>=0).map(s=>s.name);
     if(cnt)q[g]+=qy;
     items.push({prod:r.prod,qty:qy,hrs:hr,g:g,st:st,cnt:cnt});});
   return {rows:rows,items:items,q:q,mins:Math.round(mins*10)/10};
@@ -1628,6 +1635,7 @@ function stgCalc(d,pins){
   const inf=stgInfo(d),total=inf.mins,list=[];
   STG_DEF.forEach(g=>g.stages.forEach(s=>{const q=inf.items.filter(i=>i.g===g.g&&i.st.indexOf(s.name)>=0).reduce((a,i)=>a+i.qty,0),t=stgMin(s.k);
     if(s.k==='pack'&&!inf.items.some(i=>i.g===g.g&&stgN(i.prod).includes(stgN('تغليف'))))return;
+    if(s.k==='chg'&&!inf.items.some(i=>i.g===g.g&&stgAllowedKeys(i.prod).indexOf('chg')>=0))return;
     list.push({k:s.k,name:s.name,wc:s.wc,g:g.g,q:q,t:t,ppl:stgPpl(s.k),w:Math.round(t*q/stgPpl(s.k)*10)/10,theo:Math.round(t*q*10)/10,act:0,share:0,pin:pins&&pins[s.k]!=null,logged:inf.items.some(i=>i.g===g.g&&i.st.indexOf(s.name)>=0)});}));
   const T=Math.round(list.reduce((a,r)=>a+r.w,0)*10)/10;
   list.forEach(r=>{r.share=T>0?r.w/T*100:0;});
@@ -1657,7 +1665,7 @@ function stgCardHTML(m,d){
   const cls=`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft);margin-bottom:8px">
     <div class="muted" style="font-size:11.5px;margin-bottom:4px">الطراز من اسم الصنف («طيبة» أو عادي)، والمراحل من اختيارك وقت التسجيل. الصفوف القديمة بلا اختيار تُصنّف من كلمات المرحلة في الاسم.</div>
     ${inf.items.length?`<table style="width:100%;font-size:11.5px;border-collapse:collapse"><thead><tr><th style="text-align:right;padding:2px">الصنف</th><th>الكمية</th><th>الساعات</th><th>الطراز</th><th>المراحل المختارة</th><th>تُحتسب ثلاجة</th></tr></thead><tbody>
-      ${inf.items.map(i=>`<tr style="border-top:1px solid var(--line)"><td style="padding:2px">${esc(String(i.prod||'').slice(0,34))}</td><td style="text-align:center">${r2(i.qty)}</td><td style="text-align:center">${r2(i.hrs)}</td><td style="text-align:center">${i.g==='m2'?'طيبة':'عادي'}</td><td style="text-align:center">${esc(i.st.join(' + ')||'—')}</td><td style="text-align:center">${i.cnt?'✔':'—'}</td></tr>`).join('')}
+      ${inf.items.map(i=>`<tr style="border-top:1px solid var(--line)"><td style="padding:2px">${esc(String(i.prod||'').slice(0,34))}</td><td style="text-align:center">${r2(i.qty)}</td><td style="text-align:center">${r2(i.hrs)}</td><td style="text-align:center">${i.g==='m2'?'طيبة':(stgNoShip(i.prod)?'سقارة':'عادي')}</td><td style="text-align:center">${esc(i.st.join(' + ')||'—')}</td><td style="text-align:center">${i.cnt?'✔':'—'}</td></tr>`).join('')}
       </tbody></table>`:'<div class="muted">لا توجد صفوف مسجّلة لمركز عمل الثلاجات في هذا اليوم.</div>'}
   </div>`;
   const bar=Math.min(100,inf.mins/STG_CAP*100);
@@ -1673,7 +1681,8 @@ function stgCardHTML(m,d){
     const SHORT={unload:'تفريغ',asm:'تجميع',chg:'شحن',elec:'كهرباء',pack:'تغليف',tibAsm:'تجميع',tibCE:'شحن وكهرباء'};
     const grp=new Map();
     inf.items.forEach(it=>{
-      const ks=(it.st&&it.st.length)?STG_ALL.filter(s=>s.g===it.g&&it.st.indexOf(s.name)>=0&&!(s.k==='pack'&&!stgN(it.prod).includes(stgN('تغليف')))).map(s=>s.k):STG_ALL.filter(s=>s.g===it.g&&s.kw.some(k=>stgN(it.prod).includes(stgN(k)))).map(s=>s.k);
+      const _alw=stgAllowedKeys(it.prod);
+      const ks=(it.st&&it.st.length)?STG_ALL.filter(s=>s.g===it.g&&it.st.indexOf(s.name)>=0&&!(s.k==='pack'&&!stgN(it.prod).includes(stgN('تغليف')))).map(s=>s.k).filter(k=>_alw.indexOf(k)>=0):STG_ALL.filter(s=>s.g===it.g&&s.kw.some(k=>stgN(it.prod).includes(stgN(k)))).map(s=>s.k).filter(k=>_alw.indexOf(k)>=0);
       const keys=[...new Set(ks.length?ks:['__none'])];
       keys.forEach(k=>{const g=grp.get(k)||{label:k==='__none'?'بدون مرحلة محددة':((STG_ALL.find(z=>z.k===k)||{}).name||SHORT[k]||k),qty:0,mins:0,one:true};g.qty+=it.qty;g.mins+=it.hrs*60;grp.set(k,g);});
     });
@@ -1710,7 +1719,7 @@ function stgCardHTML(m,d){
     tbl=`<table style="width:100%;font-size:11.5px;margin-top:8px;border-collapse:collapse"><thead><tr>
       <th style="text-align:right;padding:3px">المرحلة</th><th>دقيقة/ثلاجة</th><th>ثلاجات</th><th>أفراد</th><th>الوزن<br><span style="font-weight:400;font-size:10px">د × ث ÷ أ</span></th><th>النظري (د)</th><th>الحصة</th><th>الساعات</th><th>الدقائق</th><th>الكفاءة</th><th>الحالة</th></tr></thead><tbody>`;
     STG_DEF.forEach(g=>{
-      tbl+=`<tr class="subr"><td class="dn">${esc(g.label)}</td><td colspan="2" style="text-align:center">${r2(inf.q[g.g])}</td><td colspan="8" class="muted">الزمن النظري للثلاجة: ${r2(g.stages.reduce((a,s)=>a+stgMin(s.k),0))} دقيقة</td></tr>`;
+      tbl+=`<tr class="subr"><td class="dn">${esc(g.label)}</td><td colspan="2" style="text-align:center">${r2(inf.q[g.g])}</td><td colspan="8" class="muted">الزمن النظري للثلاجة: ${r2(g.stages.reduce((a,s)=>a+stgMin(s.k),0))} دقيقة${(g.g==='m1'&&inf.items.some(i=>i.g==='m1'&&stgNoShip(i.prod)))?' — ومنها سقارة '+r2(g.stages.reduce((a,s)=>a+(s.k==='chg'?0:stgMin(s.k)),0))+' دقيقة (بدون شحن فريون)':''}</td></tr>`;
       g.stages.forEach(s=>{const r=list.find(x=>x.k===s.k);if(!r)return;const e=stgEff(r),st=stgStatus(e);
         tbl+=`<tr style="border-top:1px solid var(--line)"><td style="padding:3px">${esc(s.name)}${r.logged?' <span class="chip pc on" style="font-size:10px;padding:0 6px;margin:0">مسجّل</span>':''}${r.pin?' <span class="chip pc" style="font-size:10px;padding:0 6px;margin:0">يدوي</span>':''}
           <div class="muted" style="font-size:10px">${esc(s.wc)}</div></td>
@@ -1833,30 +1842,31 @@ function stgTotLines(from,to,mode,cell){
 /* ---- v36: stage picker — the recorder picks the stages, the model only picks the list ---- */
 function stgPickModel(p){return stgN(p).includes(stgN('طيبة'))?'m2':'m1';}
 function stgPickHTML(prod,sel){
-  const g=stgPickModel(prod||''),def=STG_DEF.find(x=>x.g===g),on=new Set(sel||[]);
+  const g=stgPickModel(prod||''),noship=(g==='m1'&&stgNoShip(prod)),def={stages:stgStageDefs(prod)},on=new Set(stgCleanKeys(prod,sel));
   const chips=def.stages.map(st=>`<button type="button" class="chip pc ${on.has(st.k)?'on':''}" data-stg="${st.k}">${esc(st.name)} · ${r2(stgMin(st.k))} دقيقة</button>`).join('');
-  return `<div data-g="${g}" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;background:var(--soft)">
-    <div style="font-size:12px;font-weight:700;margin-bottom:1px">مراحل الصف — ${g==='m2'?'ثلاجة طيبة':'ثلاجة عادية'}</div>
-    <div class="muted" style="font-size:11px;margin-bottom:5px">اختر المراحل التي تمت فعلًا في هذا الصف. الكمية تدخل في المراحل المختارة فقط، والزمن النظري لكل مرحلة من إعداداتها.</div>
+  return `<div data-g="${g}" data-noship="${noship?1:0}" style="border:1px solid var(--line);border-radius:9px;padding:7px 8px;background:var(--soft)">
+    <div style="font-size:12px;font-weight:700;margin-bottom:1px">مراحل الصف — ${noship?'ثلاجة سقارة':g==='m2'?'ثلاجة طيبة':'ثلاجة عادية'}</div>
+    <div class="muted" style="font-size:11px;margin-bottom:5px">${noship?'ثلاجات سقارة تُستلم جاهزة ولا تُشحن فريون، فمرحلة الشحن غير متاحة لهذا الصف. ':''}اختر المراحل التي تمت فعلًا في هذا الصف. الكمية تدخل في المراحل المختارة فقط، والزمن النظري لكل مرحلة من إعداداتها.</div>
     <div class="chips" style="margin:0">${chips}<button type="button" class="chip pc" data-stgall="1">كل المراحل</button><button type="button" class="chip pc" data-stgclr="1">مسح</button></div></div>`;
 }
 function stgPickWire(root,get,set){
   const w=$(root);if(!w)return;
   $$(root+' [data-stg]').forEach(b=>b.onclick=()=>{const k=b.dataset.stg,c=new Set(get());c.has(k)?c.delete(k):c.add(k);set([...c]);b.classList.toggle('on',c.has(k));});
-  const a=$(root+' [data-stgall]');if(a)a.onclick=()=>{const g=stgPickModel($('#bd_prod')?$('#bd_prod').value:$('#fpr').value);set(STG_DEF.find(x=>x.g===g).stages.map(st=>st.k));$$(root+' [data-stg]').forEach(b=>b.classList.add('on'));};
+  const a=$(root+' [data-stgall]');if(a)a.onclick=()=>{const p=$('#bd_prod')?$('#bd_prod').value:$('#fpr').value;set(stgAllowedKeys(p));$$(root+' [data-stg]').forEach(b=>b.classList.add('on'));};
   const c=$(root+' [data-stgclr]');if(c)c.onclick=()=>{set([]);$$(root+' [data-stg]').forEach(b=>b.classList.remove('on'));};
 }
 function stgImpliedKeys(prod,r){
-  const g=stgPickModel(prod||'');
-  if(r&&r.x&&Array.isArray(r.x.stg)&&r.x.stg.length)return r.x.stg.filter(k=>STG_ALL.some(z=>z.k===k&&z.g===g));
+  const g=stgPickModel(prod||''),alw=stgAllowedKeys(prod),keep=ks=>ks.filter(k=>alw.indexOf(k)>=0);
+  if(r&&r.x&&Array.isArray(r.x.stg)&&r.x.stg.length)return keep(r.x.stg.filter(k=>STG_ALL.some(z=>z.k===k&&z.g===g)));
   const nm=stgN(prod||''),cnt=nm.includes(stgN('كاملة'))||nm.includes(stgN('تجميع'));
-  if(cnt)return STG_DEF.find(x=>x.g===g).stages.map(st=>st.k);
-  return STG_ALL.filter(st=>st.g===g&&st.kw.some(k=>nm.includes(stgN(k)))).map(st=>st.k);
+  if(cnt)return alw;
+  return keep(STG_ALL.filter(st=>st.g===g&&st.kw.some(k=>nm.includes(stgN(k)))).map(st=>st.k));
 }
 function stgRepaint(){
   const w=$('#bd_stgwrap');if(!w)return;
   const g=stgPickModel(BO.dr.prod||'');
   if(w.dataset.g!==g)BO.dr.stg=[];
+  const _cl=stgCleanKeys(BO.dr.prod,BO.dr.stg||[]);if(_cl.length!==(BO.dr.stg||[]).length)BO.dr.stg=_cl;
   w.outerHTML='<div id="bd_stgwrap" data-g="'+g+'" style="margin-top:8px">'+stgPickHTML(BO.dr.prod,BO.dr.stg)+'</div>';
   stgPickWire('#bd_stgwrap',()=>BO.dr.stg||[],v=>{BO.dr.stg=v;});
 }
@@ -1910,7 +1920,7 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
   $('#bd_qty').oninput=e=>BO.dr.qty=e.target.value;$('#bd_cyc').oninput=e=>BO.dr.cyc=e.target.value;$('#bd_hrs').oninput=e=>BO.dr.hrs=e.target.value;$('#bd_cs').oninput=e=>BO.dr.cs=e.target.value;try{mkcWire(m);}catch(e){}
   $('#bd_qty').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#bd_hrs').focus();}};$('#bd_hrs').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#bd_next').click();}};
   const save1=(go)=>{const x=BO.dr;if(String(x.qty)===''&&String(x.hrs)==='')return toast('أدخل الكمية أو اختر ساعات التشغيل','warn');
-    const _pk=(BO.dr.stg||[]).filter(k=>STG_ALL.some(z=>z.k===k&&z.g===stgPickModel(String(x.prod).trim())));
+    const _pk=stgCleanKeys(String(x.prod).trim(),(BO.dr.stg||[]).filter(k=>STG_ALL.some(z=>z.k===k&&z.g===stgPickModel(String(x.prod).trim()))));
     const o={wc:m.wc,day:d,prod:String(x.prod).trim(),cyc:+x.cyc||0,qty:+x.qty||0,hrs:+x.hrs||0,x:(_pk.length&&stgIsFridge(m)?{stg:_pk}:null)},w=[];
     try{const _mk=mkcBuild(o);if(_mk){o.x=Object.assign(o.x||{},{dist:1,mk:_mk.mk});if(_mk.left>0)w.push('مطلوب '+_mk.needMin+' د · متاح '+_mk.avail+' د · ناقص '+r2(_mk.needMin-_mk.avail)+' د');if(_mk.over)w.push('زمن مكنة أو أكثر أكبر من الوقت المتاح');}}catch(e){}
     if(o.hrs>24)w.push('ساعات التشغيل أكثر من 24');if(o.qty>0&&!o.cyc)w.push('زمن القطعة فارغ — الزمن المثالي سيكون 0');if(m.tot+o.hrs>m.shiftH+0.05)w.push(`مجموع الساعات ${r2(m.tot+o.hrs)} أكثر من الوردية ${sh}`);
@@ -1926,8 +1936,8 @@ function drawDrawer(){const el=$('#bdrawer');if(!el)return;const d=entryDay(),m=
       if(r.x&&r.x.draft&&(+r.qty||+r.hrs))delete r.x.draft;
       if(inp.dataset.bk==='hrs'&&r.x&&+r.x.mt>0){r.x.mtMan=1;delete r.x.mtAuto;const mm=boardData(r.day).find(z=>z.n===K.norm(r.wc));if(mm){const s2=mtShare(mm,+r.x.mt);s2.out.forEach(p=>{p[0].hrs=p[1];p[0].x.mtAuto=1;delete p[0].x.mtMan;});}}
       save();recompute();redraw();drawDrawer();});
-    rw.querySelectorAll('.rowstg [data-stg]').forEach(b=>b.onclick=()=>{const k=b.dataset.stg,cur=new Set(stgImpliedKeys(r.prod,r));cur.has(k)?cur.delete(k):cur.add(k);r.x=r.x||{};if(cur.size)r.x.stg=[...cur];else delete r.x.stg;save();recompute();redraw();drawDrawer();});
-    const rA=rw.querySelector('.rowstg [data-stgall]');if(rA)rA.onclick=()=>{r.x=r.x||{};r.x.stg=STG_DEF.find(z=>z.g===stgPickModel(r.prod)).stages.map(st=>st.k);save();recompute();redraw();drawDrawer();};
+    rw.querySelectorAll('.rowstg [data-stg]').forEach(b=>b.onclick=()=>{const k=b.dataset.stg,cur=new Set(stgImpliedKeys(r.prod,r));cur.has(k)?cur.delete(k):cur.add(k);const cl=stgCleanKeys(r.prod,[...cur]);r.x=r.x||{};if(cl.length)r.x.stg=cl;else delete r.x.stg;save();recompute();redraw();drawDrawer();});
+    const rA=rw.querySelector('.rowstg [data-stgall]');if(rA)rA.onclick=()=>{r.x=r.x||{};r.x.stg=stgAllowedKeys(r.prod);save();recompute();redraw();drawDrawer();};
     const rC=rw.querySelector('.rowstg [data-stgclr]');if(rC)rC.onclick=()=>{if(r.x)delete r.x.stg;save();recompute();redraw();drawDrawer();};
     const bsg=rw.querySelector('[data-bstg]');if(bsg)bsg.onclick=()=>stgxOpen(+rw.dataset.ix);
     const blg=rw.querySelector('[data-blog]');if(blg)blg.onclick=()=>rowLogOpen(+rw.dataset.ix);
@@ -2344,7 +2354,7 @@ function addRow(o,quiet){S.data.push(o);save();recompute();drawEntryRows();drawE
 function addFromForm(){const d=entryDay(),wc=$('#fwc').value.trim(),prod=$('#fpr').value.trim();if(!wc)return toast('أدخل مركز العمل','warn');
   const hr=$('#fhr').value,qt=$('#fqt').value,cy=$('#fcy').value;if(hr===''&&qt==='')return toast('أدخل الكمية أو ساعات التشغيل','warn');
   const known=S.map.some(m=>K.norm(m.name)===K.norm(wc));if(!known){const dp=$('#fdsel').value;if(!dp){$('#fdept').style.display='flex';return toast('اختر قسم مركز العمل الأول','warn');}S.map.push({name:wc,dept:dp,ovr:null,inc:'نعم',note:''});toast(`✔ تمت إضافة "${wc}" للخريطة — ${dp}`);}
-  const _xs=xVals()||{},_fp=(window.__fstg||[]).filter(k=>STG_ALL.some(z=>z.k===k&&z.g===stgPickModel(prod)));
+  const _xs=xVals()||{},_fp=stgCleanKeys(prod,(window.__fstg||[]).filter(k=>STG_ALL.some(z=>z.k===k&&z.g===stgPickModel(prod))));
   if(_fp.length&&K.norm(wc)===K.norm(FR_WC))_xs.stg=_fp;
   const o={wc,day:d,prod,cyc:+cy||0,qty:+qt||0,hrs:+hr||0,x:Object.keys(_xs).length?_xs:null};const w=[];
   if(o.hrs>24)w.push('ساعات التشغيل أكثر من 24');if(o.qty>0&&!o.cyc)w.push('زمن الدورة فارغ — الزمن المثالي سيكون 0');
@@ -3934,7 +3944,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v96-20261229104000';window.__BUILD=BUILD;
+ const BUILD='v97-20261229112119';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
