@@ -4206,7 +4206,7 @@ const stP=(q,d,a)=>d>=q-1e-9?(d>q+1e-9?'over':'done'):((d>0||a>0)?'part':'todo')
 })();
 /* ===== v4.1 auto-update: version check against version.json (no hard refresh needed) ===== */
 (function(){
- const BUILD='v94-20261228100500';window.__BUILD=BUILD;
+ const BUILD='v95-20261228102000';window.__BUILD=BUILD;
  if(typeof HOSTED!=='undefined'&&HOSTED)return;
  if(!/^https?:/.test(location.protocol))return;
  let shown=false,hiddenAt=0,busy=false;
@@ -5112,7 +5112,7 @@ table.kt td.cell1{white-space:nowrap}
 table.kt td.pct,table.kt td.num,table.kt td[data-num]{white-space:nowrap}
 table.kt th.srt::after{white-space:nowrap}
 /* wide tables: a scrollbar you can actually see and grab */
-.tw{overflow:auto;max-height:min(72vh,calc(100vh - 170px));scrollbar-width:thin;scrollbar-color:rgba(20,58,92,.45) transparent;overscroll-behavior:contain}
+.tw{overflow:auto;max-height:min(72vh,calc(100vh - 170px));scrollbar-width:thin;scrollbar-color:rgba(20,58,92,.45) transparent;}
 .tw::-webkit-scrollbar{height:11px;width:11px}
 .tw::-webkit-scrollbar-track{background:transparent}
 .tw::-webkit-scrollbar-thumb{background:rgba(20,58,92,.38);border-radius:8px;border:2px solid transparent;background-clip:content-box}
